@@ -110,7 +110,7 @@ class SegmentDecision(models.Model):
     rule_id = models.CharField(max_length=100)
     rule_version = models.CharField(max_length=100)
     evidence = models.JSONField(default=dict)
-    limitations = models.JSONField(default=list)
+    limitations = models.JSONField(default=list, blank=True)
 
     def clean(self):
         if self.segment_id and self.preference_id and self.segment.itinerary.user_id != self.preference.user_id:
