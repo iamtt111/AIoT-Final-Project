@@ -15,6 +15,10 @@ class Itinerary(models.Model):
 class ItinerarySegment(models.Model):
     itinerary = models.ForeignKey(Itinerary, on_delete=models.CASCADE, related_name="segments")
     place_name = models.CharField(max_length=200)
+    county = models.CharField(max_length=50, null=True, blank=True)
+    township = models.CharField(max_length=50, null=True, blank=True)
+    latitude = models.FloatField(null=True, blank=True)
+    longitude = models.FloatField(null=True, blank=True)
     start_time = models.DateTimeField()
     end_time = models.DateTimeField()
     activity_type = models.CharField(max_length=100)
@@ -24,6 +28,12 @@ class ItinerarySegment(models.Model):
         constraints = [models.CheckConstraint(condition=Q(end_time__gt=F("start_time")), name="segment_end_after_start")]
 
     def clean(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValidationError({"latitude": "緯度與經度必須同時提供", "longitude": "緯度與經度必須同時提供"})
+        if isinstance(self.latitude, (int, float)) and not -90 <= self.latitude <= 90:
+            raise ValidationError({"latitude": "緯度超出範圍"})
+        if isinstance(self.longitude, (int, float)) and not -180 <= self.longitude <= 180:
+            raise ValidationError({"longitude": "經度超出範圍"})
         for field in ("start_time", "end_time"):
             value = getattr(self, field)
             if hasattr(value, "utcoffset") and timezone.is_naive(value):
@@ -54,6 +64,13 @@ class EnvironmentalSnapshot(models.Model):
     valid_from = models.DateTimeField()
     valid_until = models.DateTimeField()
     spatial_reference = models.CharField(max_length=200)
+    reference_type = models.CharField(max_length=30, null=True, blank=True)
+    reference_source = models.CharField(max_length=200, null=True, blank=True)
+    station_name = models.CharField(max_length=100, null=True, blank=True)
+    station_id = models.CharField(max_length=40, null=True, blank=True)
+    station_distance_km = models.FloatField(null=True, blank=True)
+    major_pollutant = models.CharField(max_length=100, null=True, blank=True)
+    limitations = models.JSONField(default=list, blank=True)
     values = models.JSONField(default=dict)
     quality = models.JSONField(default=dict)
     synthetic = models.BooleanField(default=True)
@@ -63,6 +80,8 @@ class EnvironmentalSnapshot(models.Model):
 
     def clean(self):
         errors = {}
+        if isinstance(self.station_distance_km, (int, float)) and self.station_distance_km < 0:
+            errors["station_distance_km"] = "距離不可為負數"
         for field in ("published_at", "fetched_at", "valid_from", "valid_until"):
             value = getattr(self, field)
             if hasattr(value, "utcoffset") and timezone.is_naive(value):

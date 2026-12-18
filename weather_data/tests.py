@@ -45,6 +45,7 @@ class DataContractTests(TestCase):
     def test_missing_secret_is_reported(self):
         env = os.environ.copy()
         env.pop("DJANGO_SECRET_KEY", None)
+        env["PYTHON_DOTENV_DISABLED"] = "1"
         env["UNRELATED_PRIVATE_VALUE"] = "sensitive-test-value"
         result = subprocess.run([sys.executable, "manage.py", "check"], env=env, capture_output=True, text=True, check=False)
         self.assertNotEqual(result.returncode, 0)

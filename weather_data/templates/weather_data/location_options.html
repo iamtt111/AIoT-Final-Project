@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>選擇行政區</title></head>
+<body>
+  <h1>選擇行政區</h1>
+  <p>可選擇行政區，或授權使用目前位置選擇附近測站。</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="button" id="locate">使用目前位置</button>
+    <button type="button" id="clear-location">改用行政區代表點</button>
+    <p id="location-status" role="status">目前使用行政區代表點</p>
+    <button type="submit">選擇</button>
+  </form>
+  {% if result %}
+    <section aria-live="polite">
+      <h2>測站查詢結果</h2>
+      {% if result.warning %}<p role="alert">{{ result.warning }}</p>{% endif %}
+      {% if result.error %}<p>{{ result.error }}</p>{% else %}
+        <p>已取得環境部測站資料：{{ result.station.name }}（代碼 {{ result.station.station_id }}）</p>
+        <p>參考點：{{ result.reference_source }}</p>
+        <p>測站距離參考點約 {{ result.distance|floatformat:2 }} 公里</p>
+        <p>AQI：{{ result.station.aqi|default_if_none:"無資料" }}；發布時間：{{ result.station.published_at|date:"Y-m-d H:i T" }}</p>
+        <p>此測站依參考點的地理距離選取；新鮮度及可接受距離尚未確認，不能視為該地點的精確或有效觀測。</p>
+      {% endif %}
+    </section>
+  {% endif %}
+  {{ options|json_script:"township-options" }}
+  <script>
+    const options = JSON.parse(document.getElementById("township-options").textContent);
+    const county = document.getElementById("id_county");
+    const township = document.getElementById("id_township");
+    const lat = document.getElementById("id_latitude");
+    const lon = document.getElementById("id_longitude");
+    const accuracy = document.getElementById("id_accuracy");
+    const status = document.getElementById("location-status");
+    function clearLocation() {
+      lat.value = ""; lon.value = ""; accuracy.value = "";
+      status.textContent = "目前使用行政區代表點";
+    }
+    if (lat.value && lon.value && accuracy.value) status.textContent = `已取得目前位置，定位誤差約 ${Math.ceil(Number(accuracy.value))} 公尺`;
+    document.getElementById("clear-location").addEventListener("click", clearLocation);
+    document.getElementById("locate").addEventListener("click", () => {
+      clearLocation();
+      if (!navigator.geolocation) { status.textContent = "瀏覽器不支援定位，請使用行政區代表點"; return; }
+      status.textContent = "正在取得位置…";
+      navigator.geolocation.getCurrentPosition(position => {
+        lat.value = position.coords.latitude; lon.value = position.coords.longitude; accuracy.value = position.coords.accuracy;
+        status.textContent = `已取得目前位置，定位誤差約 ${Math.ceil(position.coords.accuracy)} 公尺`;
+      }, () => { clearLocation(); status.textContent = "定位遭拒絕或無法取得，請使用行政區代表點"; }, { timeout: 10000, maximumAge: 0 });
+    });
+    county.addEventListener("change", () => {
+      township.replaceChildren(new Option("請選擇區／鄉鎮", ""));
+      for (const name of options[county.value] || []) township.add(new Option(name, name));
+    });
+  </script>
+</body>
+</html>
