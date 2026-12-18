@@ -1,0 +1,110 @@
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.db.models import F, Q
+from django.db.models.signals import m2m_changed
+from django.dispatch import receiver
+from django.utils import timezone
+
+
+class Itinerary(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    name = models.CharField(max_length=200)
+
+
+class ItinerarySegment(models.Model):
+    itinerary = models.ForeignKey(Itinerary, on_delete=models.CASCADE, related_name="segments")
+    place_name = models.CharField(max_length=200)
+    start_time = models.DateTimeField()
+    end_time = models.DateTimeField()
+    activity_type = models.CharField(max_length=100)
+    outdoor_exposure = models.CharField(max_length=100)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(end_time__gt=F("start_time")), name="segment_end_after_start")]
+
+    def clean(self):
+        for field in ("start_time", "end_time"):
+            value = getattr(self, field)
+            if hasattr(value, "utcoffset") and timezone.is_naive(value):
+                raise ValidationError({field: "時間必須包含時區"})
+        if hasattr(self.start_time, "utcoffset") and hasattr(self.end_time, "utcoffset") and timezone.is_aware(self.start_time) == timezone.is_aware(self.end_time) and self.end_time <= self.start_time:
+            raise ValidationError({"end_time": "結束時間必須晚於開始時間"})
+
+
+class PreferenceVersion(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    version = models.PositiveIntegerField()
+    rain_tolerance = models.CharField(max_length=100)
+    sun_protection_priority = models.CharField(max_length=100)
+    air_quality_sensitivity = models.CharField(max_length=100)
+    thermal_preference = models.CharField(max_length=100)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "version"], name="unique_user_preference_version")]
+
+
+class EnvironmentalSnapshot(models.Model):
+    segment = models.ForeignKey(ItinerarySegment, on_delete=models.CASCADE, related_name="snapshots")
+    source_name = models.CharField(max_length=200)
+    source_type = models.CharField(max_length=100)
+    data_kind = models.CharField(max_length=20, choices=[("observation", "observation"), ("forecast", "forecast")])
+    published_at = models.DateTimeField()
+    fetched_at = models.DateTimeField()
+    valid_from = models.DateTimeField()
+    valid_until = models.DateTimeField()
+    spatial_reference = models.CharField(max_length=200)
+    values = models.JSONField(default=dict)
+    quality = models.JSONField(default=dict)
+    synthetic = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(valid_until__gt=F("valid_from")), name="snapshot_end_after_start")]
+
+    def clean(self):
+        errors = {}
+        for field in ("published_at", "fetched_at", "valid_from", "valid_until"):
+            value = getattr(self, field)
+            if hasattr(value, "utcoffset") and timezone.is_naive(value):
+                errors[field] = "時間必須包含時區"
+        if hasattr(self.valid_from, "utcoffset") and hasattr(self.valid_until, "utcoffset") and timezone.is_aware(self.valid_from) == timezone.is_aware(self.valid_until) and self.valid_until <= self.valid_from:
+            errors["valid_until"] = "結束時間必須晚於開始時間"
+        aspects = {"rain", "uv", "air", "thermal"}
+        allowed = {"available", "missing", "stale", "spatially-coarse", "unavailable"}
+        if not isinstance(self.quality, dict) or set(self.quality) != aspects or any(not isinstance(value, str) or value not in allowed for value in self.quality.values()):
+            errors["quality"] = "必須為四個面向指定有效品質狀態"
+        if not isinstance(self.values, dict):
+            errors["values"] = "資料值必須是物件"
+        else:
+            for key, value in self.values.items():
+                if key not in {"temperature", "humidity", "precipitation_probability", "uv_index", "aqi"} or (value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)))):
+                    errors["values"] = "資料值必須使用已知欄位及數值或 null"
+                    break
+        if errors:
+            raise ValidationError(errors)
+
+
+class SegmentDecision(models.Model):
+    segment = models.ForeignKey(ItinerarySegment, on_delete=models.CASCADE, related_name="decisions")
+    preference = models.ForeignKey(PreferenceVersion, on_delete=models.PROTECT)
+    snapshots = models.ManyToManyField(EnvironmentalSnapshot, related_name="decisions")
+    rule_id = models.CharField(max_length=100)
+    rule_version = models.CharField(max_length=100)
+    evidence = models.JSONField(default=dict)
+    limitations = models.JSONField(default=list)
+
+    def clean(self):
+        if self.segment_id and self.preference_id and self.segment.itinerary.user_id != self.preference.user_id:
+            raise ValidationError({"preference": "偏好與行程必須屬於同一使用者"})
+
+
+@receiver(m2m_changed, sender=SegmentDecision.snapshots.through)
+def validate_snapshot_segments(sender, instance, action, reverse, pk_set, **kwargs):
+    if action != "pre_add" or not pk_set:
+        return
+    if reverse:
+        invalid = SegmentDecision.objects.filter(pk__in=pk_set).exclude(segment_id=instance.segment_id).exists()
+    else:
+        invalid = EnvironmentalSnapshot.objects.filter(pk__in=pk_set).exclude(segment_id=instance.segment_id).exists()
+    if invalid:
+        raise ValidationError("決策與環境快照必須屬於同一行程段")

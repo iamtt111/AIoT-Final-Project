@@ -1,5 +1,33 @@
 # 物聯網 Final Project Proposal
 
+## 本機開發（階段 1）
+
+需要 Python 3.12。以下為 PowerShell 範例，使用隔離虛擬環境及本機 SQLite，密鑰只存在目前終端環境
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+$env:DJANGO_SECRET_KEY = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
+$env:DJANGO_DEBUG = 'true'
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py runserver
+```
+
+另一個終端需要重新設定 `DJANGO_SECRET_KEY`。固定範例會新增合成資料至本機資料庫，執行 `manage.py sample_data` 可驗證保存及輸出；重複執行會新增範例行程。此階段尚無使用者操作頁面，啟動後沒有首頁屬正常情況
+
+```powershell
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py test
+.\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
+.\.venv\Scripts\python.exe -m ruff check manage.py weather_project weather_data
+.\.venv\Scripts\python.exe -m mypy manage.py weather_project weather_data
+.\.venv\Scripts\python.exe -m compileall -q manage.py weather_project weather_data
+```
+
+`compileall` 是目前的 Python 編譯檢查，不產生部署套件。測試採隔離資料庫；本機環境檔、資料庫與虛擬環境不應提交
+
+2026-12-18 驗證：Python 3.12.1、Django 5.2.20；隔離 SQLite migration 與合成樣本處理成功，8 項測試、Django check、migration 一致性、Ruff、mypy 與 compileall 通過。開發伺服器啟動並回應預期的首頁 404
+
 > 目前系統仍處於規劃與可行性確認階段，尚未完成應用實作或官方 API 串接；調查結果與未解阻礙見 [STAGE-0-FEASIBILITY.md](STAGE-0-FEASIBILITY.md)。
 
 - 主題：個人化天氣主播

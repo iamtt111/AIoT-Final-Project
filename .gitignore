@@ -1,2 +1,14 @@
 .agents/
 docs/
+.venv/
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+*.py[cod]
+*.sqlite3
+.env
+.env.*
+!.env.example

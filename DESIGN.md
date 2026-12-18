@@ -122,6 +122,10 @@ flowchart LR
 
 ## 6. 核心資料模型
 
+階段 1 使用 Django models 與初始 migration 實作以下模型的最小子集：`Itinerary`、`ItinerarySegment`、`PreferenceVersion`、`EnvironmentalSnapshot` 及 `SegmentDecision`。時間含時區；行程與快照的結束時間須晚於開始時間。偏好依使用者及版本唯一，決策關聯行程段、偏好版本與相同行程段的快照。快照的 `values` 保存溫度、濕度、降雨機率、UV、AQI 數值或 null，`quality` 分別保存 rain、uv、air、thermal 品質狀態。使用 `full_clean()` 的處理入口驗證資料；Django ORM 的直接 `save()` 不會自動呼叫該驗證
+
+固定範例使用合成資料與範例規則識別，不代表官方資料或已實作的規則引擎；實際來源欄位、地點解析、資料新鮮度與規則門檻仍待後續階段確認
+
 以下為概念模型；欄位型別、資料庫結構及保存期限需於實作階段確定。
 
 ```text

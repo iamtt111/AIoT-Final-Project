@@ -1,0 +1,7 @@
+-r requirements.txt
+ruff==0.15.0
+mypy==1.19.1
+mypy_extensions==1.2.0
+typing_extensions==4.16.0
+pathspec==1.1.1
+librt==0.17.0
