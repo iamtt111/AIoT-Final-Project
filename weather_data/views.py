@@ -36,6 +36,24 @@ AIR_FORECAST_MAX_AGE = timedelta(hours=14)
 OBSERVATION_MAX_AGE = timedelta(hours=2)
 
 
+def display_forecasts(segment, snapshots):
+    """顯示完整涵蓋行程的最近預報，不把查閱資料提升為決策依據。"""
+    fields = (("temperature", "氣溫", "°C"), ("precipitation_probability", "降雨機率", "%"),
+              ("uv_index", "紫外線指數", ""), ("aqi", "空品區預報 AQI", ""))
+    output = []
+    for key, label, unit in fields:
+        candidates = [s for s in snapshots if s.data_kind == "forecast"
+                      and (s.source_name == "中央氣象署" if key != "aqi" else s.source_name == "環境部" and s.source_type == "aqf_p_01")
+                      and s.valid_from <= segment.start_time < segment.end_time <= s.valid_until
+                      and s.published_at <= timezone.now()
+                      and isinstance(s.values.get(key), (int, float)) and not isinstance(s.values.get(key), bool)
+                      and math.isfinite(s.values[key])]
+        if candidates:
+            selected = max(candidates, key=lambda s: (s.published_at, -(s.valid_until - s.valid_from).total_seconds(), s.pk))
+            output.append({"label": label, "value": selected.values[key], "unit": unit, "snapshot": selected})
+    return output
+
+
 def station_preview(county, township, reference: tuple[float, float] | None = None):
     source = "目前位置" if reference is not None else "氣象署鄉鎮代表點"
     if reference is None:
@@ -185,7 +203,7 @@ def itinerary_edit(request, pk=None):
                 ItinerarySegment.objects.create(itinerary=itinerary, **{field: data[field] for field in ("place_name", "county", "township", "latitude", "longitude", "start_time", "end_time", "activity_type", "outdoor_exposure")}, position_accuracy_m=data["accuracy"])
         request.session.pop("itinerary_draft", None)
         request.session.pop("itinerary_draft_text", None)
-        return redirect("itinerary-list")
+        return redirect("itinerary-results", pk=itinerary.pk)
     options = {county: [town.name for town in rows] for county, rows in townships_by_county(townships).items()}
     return render(request, "weather_data/itinerary_form.html", {"formset": formset, "name": name, "name_error": name_error, "options": options, "draft_review": itinerary is None and bool(request.session.get("itinerary_draft")), "draft_text": request.session.get("itinerary_draft_text", "") if itinerary is None else ""})
 
@@ -244,7 +262,9 @@ def itinerary_results(request, pk):
             for snapshot in snapshots:
                 newest.setdefault(snapshot.source_type, (snapshot.published_at, snapshot.fetched_at))
             snapshots = [snapshot for snapshot in snapshots if (snapshot.published_at, snapshot.fetched_at) == newest[snapshot.source_type]]
-        segments.append({"segment": segment, "decisions": decisions, "snapshots": snapshots, "observations": observations if history else observations[:1]})
+        segments.append({"segment": segment, "decisions": decisions, "snapshots": snapshots,
+                         "forecast_values": display_forecasts(segment, snapshots),
+                         "observations": observations if history else observations[:1]})
     summary = present(all_decisions)
     return render(request, "weather_data/itinerary_results.html", {"itinerary": itinerary, "segments": segments, "summary": summary, "preference": current.preference if current else None, "history": history})
 

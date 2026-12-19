@@ -1,11 +1,30 @@
+from datetime import timedelta
+from types import SimpleNamespace
+
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles import finders
 from django.test import Client, TestCase
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import timezone
+
+from .views import display_forecasts
 
 
 class SharedLayoutTests(TestCase):
+    def test_forecast_preview_requires_full_coverage_and_is_separate_from_decisions(self):
+        now = timezone.now()
+        segment = SimpleNamespace(start_time=now + timedelta(hours=2), end_time=now + timedelta(hours=4))
+        base = {"data_kind": "forecast", "source_name": "中央氣象署", "source_type": "cwa:week",
+                "published_at": now, "pk": 1, "values": {"temperature": 20}}
+        partial = SimpleNamespace(**base, valid_from=now, valid_until=now + timedelta(hours=3))
+        full = SimpleNamespace(**{**base, "pk": 2, "values": {"temperature": 21}},
+                               valid_from=now, valid_until=now + timedelta(hours=6))
+        result = display_forecasts(segment, [partial, full])
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["value"], 21)
+        self.assertEqual(result[0]["snapshot"], full)
+
     def test_public_pages_offer_accessible_layout_and_static_styles(self):
         for name in ("login", "register"):
             with self.subTest(page=name):

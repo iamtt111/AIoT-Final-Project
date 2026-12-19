@@ -30,9 +30,10 @@ class Phase4EndToEndTests(TestCase):
         for i, town in enumerate(("南區", "北區")):
             values = {"place_name": town, "county": "臺中市", "township": town, "start_time": f"{local_day}T10:00", "end_time": f"{local_day}T11:00", "activity_type": "散步", "outdoor_exposure": "outdoor"}
             data.update({f"form-{i}-{key}": value for key, value in values.items()})
-        self.assertEqual(self.client.post(reverse("itinerary-create"), data).status_code, 302)
+        response = self.client.post(reverse("itinerary-create"), data)
         trip = Itinerary.objects.get(name="測試行程")
         url = reverse("itinerary-results", args=[trip.pk])
+        self.assertRedirects(response, url, fetch_redirect_response=False)
         self.assertEqual(self.client.post(url).status_code, 302)
         requested = {call.args[0] for call in fetch.call_args_list}
         self.assertIn("moenv_aqi", requested)
