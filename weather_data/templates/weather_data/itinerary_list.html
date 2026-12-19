@@ -6,7 +6,7 @@
   <ol>{% for segment in trip.current_segments %}
     <li>{{ segment.place_name }}（{{ segment.county }}{{ segment.township }}）<br> {{ segment.start_time|date:"Y-m-d H:i" }} 至 {{ segment.end_time|date:"Y-m-d H:i" }}</li>
   {% empty %}<li>尚無站點</li>{% endfor %}</ol>
-  <a href="{% url 'itinerary-edit' trip.pk %}">編輯行程</a> <a href="{% url 'itinerary-results' trip.pk %}">查看結果</a>
+  <a href="{% url 'itinerary-edit' trip.pk %}">編輯行程</a> <a href="{% url 'itinerary-results' trip.pk %}">查看結果</a> <a href="{% url 'feedback-edit' trip.pk %}">行後回饋</a>
 </section>
-{% empty %}<p>尚無行程</p>{% endfor %}
+{% empty %}<p>尚無行程</p>{% endfor %}<p><a href="{% url 'candidate-list' %}">查看偏好調整候選</a></p>
 <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>登出</button></form></body></html>

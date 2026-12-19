@@ -25,7 +25,7 @@ from .geography import GeographyError, load_boundaries, load_townships, township
 from .models import CurrentPreference, Itinerary, ItinerarySegment
 from .official_sources import SourceError, fetch_configured_dataset, fetch_configured_latest_forecast, parse_aqi, parse_cwa_forecast
 from .preferences import PreferenceOptionsForm, save_current_preference, deactivate_current_preference
-from .recommendations import TEMPLATES, present
+from .recommendations import TEMPLATES, present, preference_note
 from .stations import distance_km, stations_from_aqi, township_reference
 from .language_drafts import parse_draft
 from .language_explanations import explain_decisions
@@ -105,7 +105,7 @@ def preference_view(request):
     current = CurrentPreference.objects.filter(user=request.user).select_related("preference").first()
     preference = current.preference if current else None
     initial = {field: getattr(preference, field) for field in PreferenceOptionsForm.base_fields} if preference else None
-    form = PreferenceOptionsForm(request.POST or None, initial=initial)
+    form = PreferenceOptionsForm(request.POST or None, initial=initial, legacy_values=initial)
     error = None
     if request.method == "POST" and form.is_valid():
         try:
@@ -235,6 +235,7 @@ def itinerary_results(request, pk):
         decisions = list(segment.decisions.order_by("-id") if history else segment.decisions.order_by("-id")[:4])
         for decision in decisions:
             decision.display_text = TEMPLATES.get(decision.evidence.get("result", {}).get("code"), "")
+            decision.preference_note = preference_note(decision.evidence)
         all_decisions.extend(decisions)
         observations = segment.raw_observations.order_by("-published_at", "-id")
         snapshots = list(segment.snapshots.order_by("-published_at", "-fetched_at", "-id"))

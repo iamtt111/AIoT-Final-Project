@@ -17,24 +17,39 @@ TEMPLATES = {
 }
 
 
+def preference_note(evidence: dict) -> str | None:
+    version = evidence.get("template_version")
+    result = evidence.get("result", {})
+    if version not in {"2", "3"} or result.get("status") != "available":
+        return None
+    preferences = evidence.get("subject", {}).get("preference_values", {})
+    if result.get("code") == "uv-protection":
+        value = preferences.get("sun_protection_priority")
+        if value == "high":
+            return "可提前準備遮陽及防曬用品"
+        if version == "3":
+            return {"sunscreen": "可依個人偏好準備防曬乳", "shade": "可依個人偏好準備帽子或遮陽傘", "combined": "可依個人偏好準備多種防曬用品"}.get(value)
+    if result.get("aspect") == "air":
+        value = preferences.get("air_quality_sensitivity")
+        if value == "sensitive":
+            return "可留意身體狀況並參考官方空品活動建議"
+        if version == "3":
+            return {"mask": "可依個人偏好預先準備口罩", "indoor": "可依個人偏好留意室內活動選擇"}.get(value)
+    return None
+
+
 def present(decisions: list[SegmentDecision]) -> dict:
     groups: dict[tuple, dict] = {}
     unavailable = []
     for decision in decisions:
         evidence = decision.evidence
-        if evidence.get("template_version") not in {"1", "2"}:
+        if evidence.get("template_version") not in {"1", "2", "3"}:
             raise ValueError("歷史模板版本不可用")
         result = evidence["result"]
         item = {"segment": deepcopy(evidence["subject"]), "rule": deepcopy(evidence["rule"]),
                 "snapshot": deepcopy(evidence["snapshot"]), "limitations": deepcopy(evidence["limitations"]),
                 "result": deepcopy(result)}
-        item["preference_note"] = None
-        if evidence["template_version"] == "2" and result["status"] == "available":
-            preferences = evidence["subject"]["preference_values"]
-            if result.get("code") == "uv-protection" and preferences.get("sun_protection_priority") == "high":
-                item["preference_note"] = "可提前準備遮陽及防曬用品"
-            elif result.get("aspect") == "air" and preferences.get("air_quality_sensitivity") == "sensitive":
-                item["preference_note"] = "可留意身體狀況並參考官方空品活動建議"
+        item["preference_note"] = preference_note(evidence)
         if result["status"] != "available":
             unavailable.append(item)
             continue

@@ -136,6 +136,38 @@ class SegmentDecision(models.Model):
             raise ValidationError({"preference": "偏好與行程必須屬於同一使用者"})
 
 
+class FeedbackVersion(models.Model):
+    itinerary = models.ForeignKey(Itinerary, on_delete=models.CASCADE, related_name="feedback_versions")
+    version = models.PositiveIntegerField()
+    created_at = models.DateTimeField(default=timezone.now)
+    weather_match = models.CharField(max_length=20)
+    usefulness = models.CharField(max_length=20)
+    comment = models.TextField(blank=True)
+    directions = models.JSONField(default=dict)
+    segment_evidence = models.JSONField(default=list)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["itinerary", "version"], name="unique_itinerary_feedback_version")]
+
+
+class PreferenceCandidate(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="preference_candidates")
+    base_preference = models.ForeignKey(PreferenceVersion, on_delete=models.PROTECT, related_name="candidates")
+    preference_key = models.CharField(max_length=40)
+    proposed_value = models.CharField(max_length=100)
+    rule_version = models.CharField(max_length=20)
+    threshold = models.PositiveIntegerField()
+    evidence = models.JSONField(default=list)
+    evidence_key = models.TextField()
+    status = models.CharField(max_length=20, default="pending")
+    created_at = models.DateTimeField(default=timezone.now)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    applied_preference = models.ForeignKey(PreferenceVersion, null=True, blank=True, on_delete=models.PROTECT, related_name="applied_candidates")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "preference_key", "proposed_value", "evidence_key"], name="unique_candidate_evidence")]
+
+
 @receiver(m2m_changed, sender=SegmentDecision.snapshots.through)
 def validate_snapshot_segments(sender, instance, action, reverse, pk_set, **kwargs):
     if action != "pre_add" or not pk_set:
