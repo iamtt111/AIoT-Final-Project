@@ -1,0 +1,24 @@
+{
+  "version": "1",
+  "description": "合成範例，數值不代表實際官方觀測或預報",
+  "scenarios": [
+    {
+      "id": "multi-station-protection",
+      "description": "兩站的紫外線與空品保護提醒，雨量數值僅供資料展示",
+      "stations": [
+        {"place": "合成站 A", "uv": 8, "aqi": 120, "pollutant": "PM2.5", "rain_mm": 50,
+         "expected": {"uv": "uv-protection", "air": "sensitive", "rain": "unavailable", "thermal": "unavailable"}},
+        {"place": "合成站 B", "uv": 2, "aqi": 80, "pollutant": "O3", "rain_mm": 0,
+         "expected": {"uv": "uv-below-protection-threshold", "air": "moderate", "rain": "unavailable", "thermal": "unavailable"}}
+      ]
+    },
+    {
+      "id": "missing-and-invalid",
+      "description": "缺漏紫外線與無效空品數值均不可判斷",
+      "stations": [
+        {"place": "合成站 C", "uv": null, "aqi": 501, "pollutant": null, "rain_mm": null,
+         "expected": {"uv": "unavailable", "air": "unavailable", "rain": "unavailable", "thermal": "unavailable"}}
+      ]
+    }
+  ]
+}
