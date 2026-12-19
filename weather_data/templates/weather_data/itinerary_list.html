@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>我的行程</title></head><body>
-<h1>我的行程</h1><a href="{% url 'itinerary-create' %}">新增行程</a> <a href="{% url 'preferences' %}">個人偏好</a>
+<h1>我的行程</h1><a href="{% url 'itinerary-create' %}">新增行程</a> <a href="{% url 'itinerary-draft' %}">用文字建立草稿</a> <a href="{% url 'preferences' %}">個人偏好</a>
 {% for trip in itineraries %}
 <section>
   <h2>{{ trip.name }}</h2>

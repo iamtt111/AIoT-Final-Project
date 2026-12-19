@@ -27,6 +27,9 @@ from .official_sources import SourceError, fetch_configured_dataset, fetch_confi
 from .preferences import PreferenceOptionsForm, save_current_preference, deactivate_current_preference
 from .recommendations import TEMPLATES, present
 from .stations import distance_km, stations_from_aqi, township_reference
+from .language_drafts import parse_draft
+from .language_explanations import explain_decisions
+from .llm_client import LanguageServiceError
 
 WEATHER_MAX_AGE = timedelta(hours=8)
 AIR_FORECAST_MAX_AGE = timedelta(hours=14)
@@ -135,6 +138,20 @@ def itinerary_list(request):
 
 
 @login_required
+def itinerary_draft(request):
+    text = request.POST.get("text", "") if request.method == "POST" else ""
+    error = None
+    if request.method == "POST":
+        try:
+            request.session["itinerary_draft"] = parse_draft(text)
+            request.session["itinerary_draft_text"] = text
+            return redirect("itinerary-create")
+        except LanguageServiceError as exc:
+            error = str(exc)
+    return render(request, "weather_data/itinerary_draft.html", {"text": text, "error": error})
+
+
+@login_required
 def itinerary_edit(request, pk=None):
     itinerary = get_object_or_404(Itinerary, pk=pk, user=request.user) if pk is not None else None
     archive = Path(os.environ.get("TOWN_BOUNDARY_ARCHIVE", str(Path(settings.BASE_DIR) / "local_data" / "town-boundaries-1140318.zip")))
@@ -144,6 +161,8 @@ def itinerary_edit(request, pk=None):
     except GeographyError:
         return HttpResponse("行政區圖資不可用，請依 README 設定官方資料", status=503)
     initial = []
+    if itinerary is None:
+        initial = request.session.get("itinerary_draft", [])
     if itinerary:
         for segment in itinerary.segments.filter(is_current=True).order_by("id"):
             initial.append({field: getattr(segment, field) for field in ("place_name", "county", "township", "latitude", "longitude", "start_time", "end_time", "activity_type", "outdoor_exposure")} | {"accuracy": segment.position_accuracy_m})
@@ -164,9 +183,11 @@ def itinerary_edit(request, pk=None):
                 if not data or data.get("DELETE"):
                     continue
                 ItinerarySegment.objects.create(itinerary=itinerary, **{field: data[field] for field in ("place_name", "county", "township", "latitude", "longitude", "start_time", "end_time", "activity_type", "outdoor_exposure")}, position_accuracy_m=data["accuracy"])
+        request.session.pop("itinerary_draft", None)
+        request.session.pop("itinerary_draft_text", None)
         return redirect("itinerary-list")
     options = {county: [town.name for town in rows] for county, rows in townships_by_county(townships).items()}
-    return render(request, "weather_data/itinerary_form.html", {"formset": formset, "name": name, "name_error": name_error, "options": options})
+    return render(request, "weather_data/itinerary_form.html", {"formset": formset, "name": name, "name_error": name_error, "options": options, "draft_review": itinerary is None and bool(request.session.get("itinerary_draft")), "draft_text": request.session.get("itinerary_draft_text", "") if itinerary is None else ""})
 
 
 @login_required
@@ -225,4 +246,29 @@ def itinerary_results(request, pk):
         segments.append({"segment": segment, "decisions": decisions, "snapshots": snapshots, "observations": observations if history else observations[:1]})
     summary = present(all_decisions)
     return render(request, "weather_data/itinerary_results.html", {"itinerary": itinerary, "segments": segments, "summary": summary, "preference": current.preference if current else None, "history": history})
+
+
+@login_required
+@require_POST
+def itinerary_explanation(request, pk):
+    itinerary = get_object_or_404(Itinerary, pk=pk, user=request.user)
+    decisions = []
+    history = request.POST.get("history") == "1"
+    segments = list((itinerary.segments.all() if history else itinerary.segments.filter(is_current=True)).order_by("id"))
+    for segment in segments:
+        decisions.extend(segment.decisions.order_by("-id") if history else segment.decisions.order_by("-id")[:4])
+    is_summary = request.POST.get("action") == "summary"
+    question = "摘要所有站點的所有面向" if is_summary else request.POST.get("question", "")
+    error = None
+    result = None
+    revision = max((decision.pk for decision in decisions), default=0)
+    history_key = f"explanation_history_{itinerary.pk}_{int(history)}_{revision}"
+    chat_history = request.session.get(history_key, [])
+    try:
+        result = explain_decisions(decisions, question, summary=is_summary, history=chat_history)
+        request.session[history_key] = (chat_history + [{"question": question, "answer": result["narrative"]}])[-4:]
+    except LanguageServiceError as exc:
+        error = str(exc)
+    original = present(decisions)
+    return render(request, "weather_data/itinerary_explanation.html", {"itinerary": itinerary, "result": result, "original": original, "error": error, "history": history, "chat_history": request.session.get(history_key, [])})
 

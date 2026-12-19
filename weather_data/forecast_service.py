@@ -103,9 +103,10 @@ def refresh_forecasts(segment: ItinerarySegment, *, get_weather: Callable[[], ob
     result = align_forecasts(segment, weather=sources[weather_source], air=air, townships=townships,
                              fetched_at=now, weather_fetched_at=fetched_times.get(weather_source), air_fetched_at=fetched_times.get("aqf_p_01"),
                              weather_max_age=weather_max_age, air_max_age=air_max_age, include_unverified=include_unverified)
-    if week_source in sources and sources[week_source].available and isinstance(sources[week_source].records, list):
+    week_records = sources[week_source].records if week_source in sources and sources[week_source].available else None
+    if isinstance(week_records, list):
         if any(t.county == segment.county and t.name == segment.township for t in townships):
-            week_snapshots = weather_snapshots(segment, sources[week_source].records, source_type=week_source,
+            week_snapshots = weather_snapshots(segment, week_records, source_type=week_source,
                                                fetched_at=fetched_times.get(week_source) or now,
                                                max_age=weather_max_age, include_unverified=include_unverified)
             result.snapshots.extend(week_snapshots)

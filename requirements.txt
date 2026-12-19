@@ -1,4 +1,5 @@
 Django==5.2.20
+groq==1.7.0
 pyshp==3.2.0
 shapely==2.2.0
 numpy==2.5.5

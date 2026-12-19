@@ -1,0 +1,8 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>決策依據</title></head><body>
+<h1>{{ itinerary.name }}：決策依據</h1>
+{% if error %}<p role="alert">{{ error }}；以下顯示原始建議與限制</p>{% endif %}
+{% if result %}<section><h2>AI 主播輔助說明</h2><p>由 AI 生成，可能有誤；請以下方原始建議與來源為準。</p><p>{{ result.narrative|linebreaksbr }}</p><p>引用決策編號：{{ result.references|join:", " }}</p></section>{% endif %}
+{% if chat_history %}<details><summary>最近的對話紀錄</summary>{% for turn in chat_history %}<p>你：{{ turn.question }}</p><p>AI：{{ turn.answer|linebreaksbr }}</p>{% endfor %}</details>{% endif %}
+<form method="post" action="{% url 'itinerary-explanation' itinerary.pk %}">{% csrf_token %}{% if history %}<input type="hidden" name="history" value="1">{% endif %}<label>繼續詢問 <input name="question" maxlength="500" required></label><button name="action" value="question">送出</button></form>
+<h2>原始建議與限制</h2>{% include "weather_data/explanation_groups.html" with data=original %}
+<p><a href="{% url 'itinerary-results' itinerary.pk %}">查看完整來源與決策</a></p></body></html>

@@ -1,7 +1,7 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
 
-from weather_data.views import location_options, register, preference_view, preference_deactivate, itinerary_list, itinerary_edit, itinerary_results
+from weather_data.views import location_options, register, preference_view, preference_deactivate, itinerary_list, itinerary_edit, itinerary_results, itinerary_draft, itinerary_explanation
 
 urlpatterns = [
     path("locations/", location_options, name="location-options"),
@@ -11,7 +11,9 @@ urlpatterns = [
     path("preferences/", preference_view, name="preferences"),
     path("preferences/deactivate/", preference_deactivate, name="preference-deactivate"),
     path("itineraries/", itinerary_list, name="itinerary-list"),
+    path("itineraries/draft/", itinerary_draft, name="itinerary-draft"),
     path("itineraries/new/", itinerary_edit, name="itinerary-create"),
     path("itineraries/<int:pk>/edit/", itinerary_edit, name="itinerary-edit"),
     path("itineraries/<int:pk>/results/", itinerary_results, name="itinerary-results"),
+    path("itineraries/<int:pk>/explanation/", itinerary_explanation, name="itinerary-explanation"),
 ]
