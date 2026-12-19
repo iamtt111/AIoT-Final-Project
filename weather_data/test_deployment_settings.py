@@ -2,6 +2,7 @@
 
 import importlib.util
 import os
+import tomllib
 from pathlib import Path
 from unittest.mock import patch
 
@@ -10,6 +11,13 @@ from django.test import SimpleTestCase
 
 
 class DeploymentSettingsTests(SimpleTestCase):
+    def test_vercel_dependencies_match_local_requirements(self):
+        root = Path(__file__).resolve().parent.parent
+        with (root / "pyproject.toml").open("rb") as source:
+            dependencies = tomllib.load(source)["project"]["dependencies"]
+        requirements = (root / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(sorted(dependencies), sorted(line for line in requirements if line and not line.startswith("#")))
+
     def load_settings(self, environment):
         spec = importlib.util.spec_from_file_location("deployment_test_settings", Path(__file__).resolve().parent.parent / "weather_project" / "settings.py")
         module = importlib.util.module_from_spec(spec)

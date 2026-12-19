@@ -274,3 +274,8 @@ node weather_data/test_location_ui.js
 - `check --deploy` 在模擬 Vercel 時剩餘 HSTS 子網域與 preload 提示；目前僅使用 300 秒 HSTS，未對尚未確認的自訂網域子網域或 preload 清單作承諾
 - 匿名 LLM 與外部資料 API 尚無服務端請求限制，公開分享前需處理流量與額度控管；操作步驟見 `DEPLOYMENT.md`
 
+# 2026-12-19 Vercel Django 依賴安裝修正
+
+- 因應 Vercel 建置回報找不到 Django，在 `pyproject.toml` 明確列出專案依賴與 Python 版本，並檢查與 `requirements.txt` 一致
+- Vercel 實際重新建置結果尚待使用者更新 GitHub 及驗證
+

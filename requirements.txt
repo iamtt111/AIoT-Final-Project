@@ -1,3 +1,4 @@
+# Keep in sync with the project dependencies in pyproject.toml
 Django==5.2.20
 groq==1.7.0
 pyshp==3.2.0

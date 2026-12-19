@@ -31,11 +31,12 @@ Vercel 的部署網域會由系統環境變數加入 Django 的允許清單。�
 
 ## 初始化與驗證
 
-1. 在 Vercel 建立或連接專案及 Neon Preview 資料庫，確認使用免費方案及環境變數作用範圍
-2. 將這次程式與官方行政區檔案提供給 Vercel，並建立有 Vercel Authentication 保護的 Preview
-3. 確認 migration 的目標是新建的 Preview 資料庫，再對該資料庫執行 `python manage.py migrate`；專案不會在每次部署時自動執行 migration
-4. 驗證網頁樣式、註冊登入、行程解析、氣象與空品查詢、主播回覆、登出後的歷史紀錄
-5. 確認 Preview 結果與存取限制後，再由使用者決定正式環境與上線時間
+1. 先建立獨立的測試用 Vercel 專案及 Neon 空白資料庫，在 Vercel 啟用 Deployment Protection 的 Vercel Authentication 並選擇 All Deployments
+2. 在測試專案的 Production 與 Preview 設定測試用資料庫及其他環境變數，切勿使用未隔離的正式資料庫
+3. 確認 migration 的目標是新建的測試資料庫，再對該資料庫執行 `python manage.py migrate`；專案不會在每次部署時自動執行 migration
+4. 將程式與官方行政區檔案提供給 Vercel；Vercel 新專案的第一次部署會是 Production，即使沒有使用 `--prod`，因此需先設定保護並確認目標是測試專案
+5. 後續可建立 Preview，驗證網頁樣式、註冊登入、行程解析、氣象與空品查詢、主播回覆、登出後的歷史紀錄
+6. 確認測試結果與存取限制後，再由使用者決定正式環境與上線時間
 
 Vercel 從 Git 部署時只會讀取遠端已有的版本；尚未提交或推送的工作區變更不會自動出現在遠端。此專案不會自行推送到 Git 遠端
 
