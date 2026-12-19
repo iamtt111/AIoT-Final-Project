@@ -1,4 +1,6 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>偏好調整候選</title></head><body>
+{% extends 'weather_data/base.html' %}
+{% block title %}偏好調整候選 | 個人化天氣主播{% endblock %}
+{% block content %}
 <h1>偏好調整候選</h1><p>依多個已完成行程的明確偏好回饋提出，接受前不會修改偏好。</p>
 <form method="post" action="{% url 'candidate-generate' %}">{% csrf_token %}<button>重新評估候選</button></form>
 {% for candidate in candidates %}<section><h2>{{ candidate.preference_key }}：{{ candidate.value_label }}</h2>
@@ -7,4 +9,4 @@
 <ul>{% for f in candidate.feedback_items %}<li>{{ f.itinerary.name }}（回饋版本 {{ f.version }}）：{{ f.directions }}；{{ f.comment }}</li>{% endfor %}</ul>
 {% if candidate.status == 'pending' and not candidate.is_stale %}<form method="post" action="{% url 'candidate-action' candidate.pk %}">{% csrf_token %}<button name="action" value="accept">接受</button> <button name="action" value="reject">拒絕</button></form>{% endif %}
 </section>{% empty %}<p>尚無候選；請先填寫已完成行程的回饋。</p>{% endfor %}
-<a href="{% url 'itinerary-list' %}">返回行程</a></body></html>
+<a href="{% url 'itinerary-list' %}">返回行程</a>{% endblock %}

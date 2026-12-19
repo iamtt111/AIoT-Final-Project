@@ -1,5 +1,7 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>文字行程草稿</title></head><body>
+{% extends 'weather_data/base.html' %}
+{% block title %}文字行程草稿 | 個人化天氣主播{% endblock %}
+{% block content %}
 <h1>文字行程草稿</h1><p>文字會傳送至 Groq 處理，請避免輸入不必要的個人資料。無法確認的欄位需自行填寫。</p>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 <form method="post">{% csrf_token %}<label for="text">行程描述</label><textarea id="text" name="text" required maxlength="8000">{{ text }}</textarea><button>產生待確認草稿</button></form>
-<a href="{% url 'itinerary-create' %}">改用手動輸入</a></body></html>
+<a href="{% url 'itinerary-create' %}">改用手動輸入</a>{% endblock %}

@@ -160,3 +160,11 @@ node weather_data/test_location_ui.js
 - 串接官方資料及規則服務，未確認的新鮮度及距離條件維持不可判斷
 - 使用隔離測試資料庫驗證帳號、偏好、行程及資料升級，完整驗收依 OpenSpec 工作項目追蹤
 
+### 階段 7 介面實作紀錄
+
+- 建立共用導覽、響應式樣式、鍵盤焦點及跳至主要內容連結，保留既有認證、CSRF 和定位互動
+- 結果頁將各面向狀態改為中文，區分來源資訊、資料限制與可展開的判斷依據
+- 隔離資料庫完整測試 135 項通過，定位 JavaScript、Ruff、mypy 和 migration 一致性檢查通過
+- 以 Chrome 截圖檢查登入頁桌面及 500px 窄螢幕版面，其他頁面尚待不同尺寸及鍵盤操作驗收
+- 本機使用靜態樣式時設定 `DJANGO_DEBUG=true` 再執行 `python manage.py runserver`，正式部署需執行 `python manage.py collectstatic` 並由網站伺服器提供 `/static/`
+

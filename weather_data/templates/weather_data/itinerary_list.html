@@ -1,4 +1,6 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>我的行程</title></head><body>
+{% extends 'weather_data/base.html' %}
+{% block title %}我的行程 | 個人化天氣主播{% endblock %}
+{% block content %}
 <h1>我的行程</h1><a href="{% url 'itinerary-create' %}">新增行程</a> <a href="{% url 'itinerary-draft' %}">用文字建立草稿</a> <a href="{% url 'preferences' %}">個人偏好</a>
 {% for trip in itineraries %}
 <section>
@@ -8,5 +10,4 @@
   {% empty %}<li>尚無站點</li>{% endfor %}</ol>
   <a href="{% url 'itinerary-edit' trip.pk %}">編輯行程</a> <a href="{% url 'itinerary-results' trip.pk %}">查看結果</a> <a href="{% url 'feedback-edit' trip.pk %}">行後回饋</a>
 </section>
-{% empty %}<p>尚無行程</p>{% endfor %}<p><a href="{% url 'candidate-list' %}">查看偏好調整候選</a></p>
-<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>登出</button></form></body></html>
+{% empty %}<p>尚無行程，建立行程後即可查看各站建議</p>{% endfor %}<p><a href="{% url 'candidate-list' %}">查看偏好調整候選</a></p>{% endblock %}

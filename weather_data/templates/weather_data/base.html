@@ -1,0 +1,30 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}個人化天氣主播{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'weather_data/site.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳至主要內容</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="{% url 'itinerary-list' %}"><span aria-hidden="true">☀</span> 個人化天氣主播</a>
+      <nav aria-label="主要導覽">
+        {% if user.is_authenticated %}
+        <a href="{% url 'itinerary-list' %}">我的行程</a>
+        <a href="{% url 'preferences' %}">個人偏好</a>
+        <a href="{% url 'candidate-list' %}">偏好建議</a>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="nav-button" type="submit">登出</button></form>
+        {% else %}
+        <a href="{% url 'login' %}">登入</a><a href="{% url 'register' %}">註冊</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <main id="main-content" class="main-content" tabindex="-1">{% block content %}{% endblock %}</main>
+  <footer class="site-footer">天氣與空品資訊請留意資料時間及適用範圍</footer>
+</body>
+</html>

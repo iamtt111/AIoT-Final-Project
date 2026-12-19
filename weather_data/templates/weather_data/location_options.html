@@ -1,7 +1,6 @@
-<!doctype html>
-<html lang="zh-Hant">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>選擇行政區</title></head>
-<body>
+{% extends 'weather_data/base.html' %}
+{% block title %}選擇行政區 | 個人化天氣主播{% endblock %}
+{% block content %}
   <h1>選擇行政區</h1>
   <p>可選擇行政區，或授權使用目前位置選擇附近測站。</p>
   <form method="post">
@@ -54,5 +53,4 @@
       for (const name of options[county.value] || []) township.add(new Option(name, name));
     });
   </script>
-</body>
-</html>
+{% endblock %}
