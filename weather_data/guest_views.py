@@ -66,10 +66,12 @@ def saved_guest_detail(request, pk):
 class GuestStopForm(LocationChoiceForm):
     place_name = forms.CharField(label="地點名稱（選填）", max_length=200, required=False)
     start_time = forms.DateTimeField(label="開始時間（臺北時間）", widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"), input_formats=["%Y-%m-%dT%H:%M"])
-    end_time = forms.DateTimeField(label="結束時間（臺北時間）", widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"), input_formats=["%Y-%m-%dT%H:%M"])
+    end_time = forms.DateTimeField(label="結束時間（臺北時間）", required=False, widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"), input_formats=["%Y-%m-%dT%H:%M"])
 
     def clean(self):
         cleaned = super().clean()
+        if cleaned.get("start_time") and not cleaned.get("end_time") and "end_time" not in self.errors:
+            cleaned["end_time"] = cleaned["start_time"] + timedelta(hours=1)
         if cleaned.get("start_time") and cleaned.get("end_time") and cleaned["end_time"] <= cleaned["start_time"]:
             self.add_error("end_time", "結束時間必須晚於開始時間")
         return cleaned

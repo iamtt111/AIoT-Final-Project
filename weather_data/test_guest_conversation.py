@@ -70,6 +70,15 @@ class GuestConversationTests(TestCase):
         self.assertEqual(self.client.session[SESSION_KEY]["confirmed"][0]["township"], "西區")
 
     @patch("weather_data.guest_views.load_townships", return_value=(Township("臺中市", "西區", "1"),))
+    def test_manual_empty_end_defaults_to_one_hour(self, townships):
+        url = reverse("guest-conversation")
+        self.client.post(url, {"action": "manual"})
+        data = {"action": "confirm", "form-TOTAL_FORMS": "1", "form-INITIAL_FORMS": "1", "form-MIN_NUM_FORMS": "1", "form-MAX_NUM_FORMS": "20", "form-0-county": "臺中市", "form-0-township": "西區", "form-0-start_time": "2026-12-20T23:30", "form-0-end_time": ""}
+        self.client.post(url, data)
+        stop = self.client.session[SESSION_KEY]["confirmed"][0]
+        self.assertTrue(stop["end_time"].startswith("2026-12-21T00:30"))
+
+    @patch("weather_data.guest_views.load_townships", return_value=(Township("臺中市", "西區", "1"),))
     @patch("weather_data.guest_views.parse_draft")
     def test_provisional_end_time_is_visible_and_not_confirmed_automatically(self, parse, townships):
         parse.return_value = [{"place_name": "美術館", "county": "臺中市", "township": "西區", "start_time": "2026-12-20T10:00", "end_time": ""}]
