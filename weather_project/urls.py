@@ -1,13 +1,16 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
 from weather_data.feedback_views import feedback_edit, candidate_list, candidate_generate, candidate_action
+from weather_data.guest_views import guest_conversation, saved_guest_detail
 
-from weather_data.views import location_options, register, preference_view, preference_deactivate, itinerary_list, itinerary_edit, itinerary_results, itinerary_draft, itinerary_explanation
+from weather_data.views import GuestAwareLoginView, location_options, register, preference_view, preference_deactivate, itinerary_list, itinerary_edit, itinerary_results, itinerary_draft, itinerary_explanation
 
 urlpatterns = [
+    path("", guest_conversation, name="guest-conversation"),
+    path("saved-experiences/<int:pk>/", saved_guest_detail, name="saved-guest-detail"),
     path("locations/", location_options, name="location-options"),
     path("accounts/register/", register, name="register"),
-    path("accounts/login/", auth_views.LoginView.as_view(template_name="weather_data/login.html"), name="login"),
+    path("accounts/login/", GuestAwareLoginView.as_view(), name="login"),
     path("accounts/logout/", auth_views.LogoutView.as_view(next_page="login"), name="logout"),
     path("preferences/", preference_view, name="preferences"),
     path("preferences/deactivate/", preference_deactivate, name="preference-deactivate"),

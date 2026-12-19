@@ -8,6 +8,7 @@ from django.conf import settings
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.views import LoginView
 from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Prefetch
 from django.http import HttpResponse
@@ -22,7 +23,8 @@ from .decision_inputs import InputPolicy
 from .decisions import decide_segment
 from .forecast_service import refresh_forecasts
 from .geography import GeographyError, load_boundaries, load_townships, townships_by_county, validate_position
-from .models import CurrentPreference, Itinerary, ItinerarySegment
+from .models import CurrentPreference, Itinerary, ItinerarySegment, SavedGuestExperience
+from .guest_views import save_pending_guest
 from .official_sources import SourceError, fetch_configured_dataset, fetch_configured_latest_forecast, parse_aqi, parse_cwa_forecast
 from .preferences import PreferenceOptionsForm, save_current_preference, deactivate_current_preference
 from .recommendations import TEMPLATES, present, preference_note
@@ -114,8 +116,20 @@ def register(request):
     if request.method == "POST" and form.is_valid():
         user = form.save()
         login(request, user)
+        saved = save_pending_guest(request)
+        if saved:
+            return redirect("saved-guest-detail", pk=saved.pk)
         return redirect("itinerary-list")
     return render(request, "weather_data/register.html", {"form": form})
+
+
+class GuestAwareLoginView(LoginView):
+    template_name = "weather_data/login.html"
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        saved = save_pending_guest(self.request)
+        return redirect("saved-guest-detail", pk=saved.pk) if saved else response
 
 
 @login_required
@@ -152,7 +166,8 @@ def itinerary_list(request):
     itineraries = Itinerary.objects.filter(user=request.user).prefetch_related(
         Prefetch("segments", queryset=current_segments, to_attr="current_segments")
     ).order_by("id")
-    return render(request, "weather_data/itinerary_list.html", {"itineraries": itineraries})
+    saved_experiences = SavedGuestExperience.objects.filter(user=request.user).order_by("-created_at")
+    return render(request, "weather_data/itinerary_list.html", {"itineraries": itineraries, "saved_experiences": saved_experiences})
 
 
 @login_required

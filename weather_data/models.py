@@ -12,6 +12,14 @@ class Itinerary(models.Model):
     name = models.CharField(max_length=200)
 
 
+class SavedGuestExperience(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_guest_experiences")
+    token = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    payload = models.JSONField()
+    feedback = models.TextField(blank=True)
+
+
 class ItinerarySegment(models.Model):
     itinerary = models.ForeignKey(Itinerary, on_delete=models.CASCADE, related_name="segments")
     place_name = models.CharField(max_length=200)

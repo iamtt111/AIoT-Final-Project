@@ -11,7 +11,7 @@
   <a class="skip-link" href="#main-content">跳至主要內容</a>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="{% url 'itinerary-list' %}"><span class="brand-icon" aria-hidden="true">☀</span><span><strong>個人化天氣主播</strong><small>依你的行程與感受，整理出門前的天氣提醒</small></span></a>
+      <a class="brand" href="{% url 'guest-conversation' %}"><span class="brand-icon" aria-hidden="true">☀</span><span><strong>個人化天氣主播</strong><small>依你的行程與感受，整理出門前的天氣提醒</small></span></a>
       <nav aria-label="主要導覽">
         {% if user.is_authenticated %}
         <a href="{% url 'itinerary-list' %}">我的行程</a>

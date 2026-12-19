@@ -13,4 +13,4 @@
   {% empty %}<li>尚無站點</li>{% endfor %}</ol>
   <div class="trip-actions"><a href="{% url 'itinerary-edit' trip.pk %}">編輯行程</a><a class="button" href="{% url 'itinerary-results' trip.pk %}">查看結果</a><a href="{% url 'feedback-edit' trip.pk %}">行後回饋</a></div>
 </section>
-{% empty %}<p>尚無行程，建立行程後即可查看各站建議</p>{% endfor %}<p><a href="{% url 'candidate-list' %}">查看偏好調整候選</a></p>{% endblock %}
+{% empty %}<p>尚無行程，建立行程後即可查看各站建議</p>{% endfor %}{% if saved_experiences %}<h2>已保存的體驗結果</h2>{% for saved in saved_experiences %}<p><a href="{% url 'saved-guest-detail' saved.pk %}">{{ saved.created_at }} 的體驗結果</a></p>{% endfor %}{% endif %}<p><a href="{% url 'candidate-list' %}">查看偏好調整候選</a></p>{% endblock %}
