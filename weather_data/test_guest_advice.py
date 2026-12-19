@@ -1,9 +1,11 @@
 from unittest.mock import patch
+import json
 
 from django.test import SimpleTestCase
 
 from .guest_advice import answer_guest
 from .llm_client import LanguageServiceError
+from .llm_client import MAX_INPUT_BYTES
 
 
 class GuestAdviceTests(SimpleTestCase):
@@ -31,3 +33,18 @@ class GuestAdviceTests(SimpleTestCase):
         with self.assertRaises(LanguageServiceError):
             answer_guest([], "", "天氣如何", [])
         request.assert_not_called()
+
+    @patch("weather_data.guest_advice.request_json")
+    def test_four_stop_input_is_compact_and_preserves_all_evidence(self, request):
+        item = {"key": "precipitation_probability", "value": 30, "data_kind": "forecast", "source": "中央氣象署",
+                "location": "臺北市中正區", "published_at": "2026-12-19T11:00:00+08:00",
+                "valid_from": "2026-12-20T09:00:00+08:00", "valid_until": "2026-12-20T12:00:00+08:00",
+                "limitations": ["鄉鎮代表點預報可能無法代表行政區內所有地點", "僅涵蓋行程部分時段"]}
+        rows = [{"stop": {"place_name": f"第{i}站", "county": "臺北市", "township": "中正區",
+                          "start_time": "2026-12-20T09:00:00+08:00", "end_time": "2026-12-20T11:00:00+08:00"},
+                 "values": [dict(item) for _ in range(8)]} for i in range(4)]
+        request.return_value = {"answer": "請注意天氣", "references": ["0:0"]}
+        answer_guest(rows, "一般", "行前提醒", [])
+        prompt, payload = request.call_args.args
+        self.assertEqual(len(payload["evidence"]), 32)
+        self.assertLessEqual(len(prompt.encode()) + len(json.dumps(payload, ensure_ascii=False).encode()), MAX_INPUT_BYTES)

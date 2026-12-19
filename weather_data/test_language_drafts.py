@@ -48,6 +48,16 @@ class DraftTests(TestCase):
         self.assertEqual(result["start_time"], "2026-12-20T14:00")
         self.assertEqual(parse_draft("我明天想要去台北火車站")[0]["county"], "")
 
+    @patch("weather_data.language_drafts.timezone.localdate", return_value=date(2026, 12, 19))
+    @patch("weather_data.language_drafts.request_json")
+    def test_multiple_stops_keep_explicit_times_and_leave_unspecified_time_empty(self, request_json, today):
+        places = ["台北火車站", "南港展覽館", "樹林公園", "台南白蓮"]
+        request_json.return_value = {"segments": [{"place_name": place} for place in places]}
+        text = "我明天早上9點想要去台北火車站，接著11點預計到達南港展覽館，下午3點前往樹林公園，晚上回到台南白蓮"
+        rows = parse_draft(text, suggest_locations=True)
+        self.assertEqual([row["start_time"] for row in rows], ["2026-12-20T09:00", "2026-12-20T11:00", "2026-12-20T15:00", ""])
+        self.assertTrue(all(not row["end_time"] for row in rows))
+
     @patch("weather_data.views.load_boundaries", return_value=())
     @patch("weather_data.views.load_townships")
     @patch("weather_data.views.parse_draft", return_value=[{"place_name": "台中車站"}])

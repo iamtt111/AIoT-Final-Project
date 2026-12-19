@@ -56,6 +56,44 @@ def _relative_time(quote: object, original: str) -> str:
     return f"{date.isoformat()}T{hour:02d}:{minute:02d}"
 
 
+def _resolve_multistop_times(text: str, rows: list[dict[str, str]]) -> None:
+    """在日期唯一且每站地名可定位時，將地名前的時間對應至該站。"""
+    days = re.findall(r"(?<!大)後天|明天|今天", text)
+    if len(set(days)) != 1:
+        return
+    locations = [row.get("place_name", "") for row in rows]
+    if any(not place or text.count(place) != 1 for place in locations):
+        return
+    positions = [text.index(place) for place in locations]
+    if positions != sorted(positions):
+        return
+    clock_pattern = re.compile(r"(凌晨|早上|上午|中午|下午|傍晚|晚上)?\s*([0-9一二兩三四五六七八九十]{1,3})\s*點\s*([0-9]{1,2}分|半)?")
+    previous_hour = None
+    previous_end = 0
+    for row, place, pos in zip(rows, locations, positions):
+        before = text[previous_end:pos]
+        previous_end = pos + len(place)
+        matches = list(clock_pattern.finditer(before))
+        # 沒有明確時刻或無法判斷時間屬於哪一站時，留待使用者確認
+        if len(matches) != 1:
+            row["start_time"] = ""
+            continue
+        period, hour_text, minute_text = matches[0].groups()
+        hour = _number(hour_text)
+        if not period and previous_hour is not None and 1 <= hour <= 11:
+            options = [value for value in (hour, hour + 12) if value >= previous_hour]
+            if not options:
+                row["start_time"] = ""
+                continue
+            period = "下午" if min(options) >= 12 else "上午"
+        clock = f"{period or ''}{hour_text}點{minute_text or ''}"
+        evidence = f"{days[0]}{clock}"
+        resolved = _relative_time(evidence, evidence)
+        row["start_time"] = resolved
+        if resolved:
+            previous_hour = int(resolved[11:13])
+
+
 def parse_draft(text: str, *, suggest_locations: bool = False) -> list[dict[str, str]]:
     if not isinstance(text, str) or not text.strip() or len(text.encode("utf-8")) > 8000:
         raise LanguageServiceError("請輸入不超過限制的行程描述")
@@ -91,4 +129,6 @@ def parse_draft(text: str, *, suggest_locations: bool = False) -> list[dict[str,
         if item["outdoor_exposure"] not in {"", "outdoor", "indoor", "mixed"}:
             item["outdoor_exposure"] = ""
         parsed.append(item)
+    if suggest_locations and len(parsed) > 1:
+        _resolve_multistop_times(text, parsed)
     return parsed

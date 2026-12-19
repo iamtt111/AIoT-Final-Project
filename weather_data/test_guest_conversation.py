@@ -20,6 +20,8 @@ class GuestConversationTests(TestCase):
         response = self.client.get(reverse("guest-conversation"))
         self.assertContains(response, "暫存在本次瀏覽工作階段")
         self.assertContains(response, "傳送至 Groq")
+        self.assertNotContains(response, "資料如何使用？")
+        self.assertEqual(response.content.decode().count("data-example="), 3)
 
     @patch("weather_data.guest_views.load_townships", return_value=(Township("臺中市", "西區", "1"),))
     def test_guest_can_start_manually_when_model_is_unavailable(self, towns):
@@ -223,6 +225,7 @@ class GuestConversationTests(TestCase):
         self.assertContains(response, "語言服務暫時不可用")
         self.assertContains(response, "該注意什麼？")
         self.assertContains(response, "目前沒有涵蓋此行程時段的預報")
+        self.assertContains(response, "重新規劃行程")
 
     @patch("weather_data.guest_views.answer_guest", return_value={"answer": "請留意防曬", "references": ["0:0"]})
     @patch("weather_data.guest_views.guest_forecasts")
@@ -234,7 +237,7 @@ class GuestConversationTests(TestCase):
         self.client.post(url, {"text": "明天去臺中西區美術館"})
         self.client.post(url, {"action": "confirm", "form-TOTAL_FORMS": "1", "form-INITIAL_FORMS": "1", "form-MIN_NUM_FORMS": "1", "form-MAX_NUM_FORMS": "20", "form-0-county": "臺中市", "form-0-township": "西區", "form-0-place_name": "美術館", "form-0-start_time": "2026-12-20T10:00", "form-0-end_time": "2026-12-20T11:00"})
         stop = self.client.session[SESSION_KEY]["confirmed"][0]
-        fetch.return_value = [{"stop": stop, "values": [{"key": "uv_index", "value": 3, "source": "中央氣象署", "location": "臺中市西區", "published_at": "2026-12-19", "valid_from": "2026-12-20", "valid_until": "2026-12-21", "limitations": []}], "warnings": []}]
+        fetch.return_value = [{"stop": stop, "values": [{"key": "uv_index", "value": 3, "source": "中央氣象署", "location": "臺中市西區", "published_at": "2026-12-19T00:00:00+08:00", "valid_from": "2026-12-20T00:00:00+08:00", "valid_until": "2026-12-21T00:00:00+08:00", "limitations": []}], "warnings": []}]
         response = self.client.post(url, {"action": "fetch", "preference": "怕曬"}, follow=True)
         self.assertContains(response, "請留意防曬")
         self.assertContains(response, "紫外線指數：3")

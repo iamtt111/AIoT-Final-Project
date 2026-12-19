@@ -130,6 +130,17 @@ button.secondary, .button.secondary, .nav-button { color: #315e4e; border-color:
 .muted { color: #657b6e; font-size: .85rem; }
 .trip-confirm { margin: 1rem 0; }
 .trip-confirm details { background: #fafbf8; }
+.stop-editor { margin: .6rem 0; }
+.stop-editor summary { overflow-wrap: anywhere; }
+.stop-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem 1rem; }
+.guest-stop { margin: .8rem 0 0; padding: 0; border: 0; background: transparent; }
+.example-trips { margin: .5rem 0; }
+.example-trips p { margin: 0 0 .4rem; color: #657b6e; font-size: .85rem; }
+.example-trips button { background: #fff; border-color: #d0ddd3; color: #315e4e; font-size: .8rem; }
+.assistant-response ul { margin: .5rem 0; padding-left: 1.3rem; }
+.assistant-response h4 { margin: .8rem 0 .3rem; }
+.weather-reading p { margin: .2rem 0; }
+.weather-sources { font-size: .86rem; color: #60756a; }
 .preference-panel, .journey-results { padding: 1.25rem; background: #fbfcf9; }
 .preference-panel h3, .journey-results h3 { margin-top: 0; }
 .preference-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem 1rem; }
@@ -157,4 +168,4 @@ button.secondary, .button.secondary, .nav-button { color: #315e4e; border-color:
 .save-prompt { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #dce6dd; }
 .save-prompt p { margin: .2rem 0; }
 @media (max-width: 48rem) { .journey-layout { grid-template-columns: 1fr; } .journey-aside { padding: 1.4rem; } .journey-aside h1 { margin: .6rem 0; font-size: 1.6rem; } .journey-progress { display: flex; gap: 1rem; margin: 1rem 0; flex-wrap: wrap; font-size: .8rem; } .journey-main { padding: 1rem; } .bubble { max-width: 95%; } }
-@media (max-width: 30rem) { .preference-grid, .reading-grid { grid-template-columns: 1fr; } .journey-compose { align-items: stretch; flex-direction: column; } .journey-compose button { align-self: flex-end; } }
+@media (max-width: 30rem) { .preference-grid, .reading-grid, .stop-fields { grid-template-columns: 1fr; } .journey-compose { align-items: stretch; flex-direction: column; } .journey-compose button { align-self: flex-end; } }

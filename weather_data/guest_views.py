@@ -199,9 +199,10 @@ def guest_conversation(request):
                     for row in draft:
                         row["county"], row["township"] = "", ""
                 relative_days = re.findall(r"(?<!大)後天|明天|今天", combined)
-                if len(draft) == 1 and len(relative_days) == 1:
+                if relative_days and len(set(relative_days)) == 1 and not re.search(r"\d{4}[-/]\d{1,2}[-/]\d{1,2}", combined):
                     offset = {"今天": 0, "明天": 1, "後天": 2}[relative_days[0]]
-                    draft[0]["date_hint"] = (timezone.localdate() + timedelta(days=offset)).isoformat()
+                    for row in draft:
+                        row["date_hint"] = (timezone.localdate() + timedelta(days=offset)).isoformat()
                 state = {"turns": [*turns, text], "draft": draft}
                 request.session[SESSION_KEY] = state
                 if not request.user.is_authenticated:
