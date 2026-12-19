@@ -133,6 +133,9 @@ button.secondary, .button.secondary, .nav-button { color: #315e4e; border-color:
 .stop-editor { margin: .6rem 0; }
 .stop-editor summary { overflow-wrap: anywhere; }
 .stop-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem 1rem; }
+.stop-fields > div { min-width: 0; }
+.stop-fields .stop-place { grid-column: 1 / -1; }
+.stop-fields input { min-width: 0; }
 .guest-stop { margin: .8rem 0 0; padding: 0; border: 0; background: transparent; }
 .example-trips { margin: .5rem 0; }
 .example-trips p { margin: 0 0 .4rem; color: #657b6e; font-size: .85rem; }
@@ -168,4 +171,4 @@ button.secondary, .button.secondary, .nav-button { color: #315e4e; border-color:
 .save-prompt { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #dce6dd; }
 .save-prompt p { margin: .2rem 0; }
 @media (max-width: 48rem) { .journey-layout { grid-template-columns: 1fr; } .journey-aside { padding: 1.4rem; } .journey-aside h1 { margin: .6rem 0; font-size: 1.6rem; } .journey-progress { display: flex; gap: 1rem; margin: 1rem 0; flex-wrap: wrap; font-size: .8rem; } .journey-main { padding: 1rem; } .bubble { max-width: 95%; } }
-@media (max-width: 30rem) { .preference-grid, .reading-grid, .stop-fields { grid-template-columns: 1fr; } .journey-compose { align-items: stretch; flex-direction: column; } .journey-compose button { align-self: flex-end; } }
+@media (max-width: 30rem) { .preference-grid, .reading-grid { grid-template-columns: 1fr; } .stop-fields { gap: .4rem .5rem; } .journey-compose { align-items: stretch; flex-direction: column; } .journey-compose button { align-self: flex-end; } }
