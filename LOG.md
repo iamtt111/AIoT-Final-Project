@@ -168,3 +168,9 @@ node weather_data/test_location_ui.js
 - 以 Chrome 截圖檢查登入頁桌面及 500px 窄螢幕版面，其他頁面尚待不同尺寸及鍵盤操作驗收
 - 本機使用靜態樣式時設定 `DJANGO_DEBUG=true` 再執行 `python manage.py runserver`，正式部署需執行 `python manage.py collectstatic` 並由網站伺服器提供 `/static/`
 
+### 階段 8 評估準備
+
+- 建立評估指標計算基礎，保留必要提醒遺漏與限制揭露的分子、分母及比例，沒有適用項目時比例為空
+- 失敗輸出不納入提醒與限制評分，另列失敗率，平均回應時間以有計時紀錄的執行為基礎
+- 指標測試 3 項、Ruff 與 mypy 通過；案例資料、三組完整比較與真人主觀評分尚未完成
+
