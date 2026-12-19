@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles import finders
 from django.test import Client, TestCase
+from django.template.loader import render_to_string
 from django.urls import reverse
 
 
@@ -29,3 +30,18 @@ class SharedLayoutTests(TestCase):
         response = self.client.post(reverse("login"), {"username": "unknown-user", "password": "wrong"})
         self.assertContains(response, "unknown-user")
         self.assertContains(response, 'class="errorlist')
+
+    def test_results_display_values_and_reasons_without_raw_dictionary_or_duplicates(self):
+        user = get_user_model().objects.create_user(username="results-user")
+        decision = {"rule_id": "uv-protection", "rule_version": "1", "limitations": ["原因", "額外限制"],
+                    "evidence": {"result": {"aspect": "uv", "status": "unavailable", "reason": "原因"},
+                                 "rule": {}, "subject": {}, "snapshot": {"source_name": "中央氣象署",
+                                 "source_type": "forecast", "spatial_reference": "臺中市", "values": {"uv_index": 3}}}}
+        html = render_to_string("weather_data/itinerary_results.html", {"user": user, "itinerary": {"pk": 1},
+            "summary": {"reminders": [], "unavailable": []}, "segments": [{"segment": {}, "decisions": [decision],
+            "snapshots": [{"values": {"precipitation_probability": 0}}], "observations": []}]})
+        self.assertEqual(html.count("<p>原因</p>"), 1)
+        self.assertIn("額外限制", html)
+        self.assertIn("紫外線指數：3", html)
+        self.assertIn("降雨機率：0%", html)
+        self.assertNotIn("'uv_index'", html)
