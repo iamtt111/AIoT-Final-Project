@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>個人偏好</title></head>
+<body><h1>個人偏好</h1>
+{% if preference %}<p>目前版本：{{ preference.version }}</p>{% else %}<p>目前沒有啟用中的偏好</p>{% endif %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<form method="post">{% csrf_token %}{{ form.as_p }}<input type="hidden" name="version" value="{{ preference.version|default_if_none:'' }}"><button type="submit">儲存偏好</button></form>
+{% if preference %}<form method="post" action="{% url 'preference-deactivate' %}">{% csrf_token %}<input type="hidden" name="version" value="{{ preference.version }}"><button type="submit">停用目前偏好</button></form>{% endif %}
+</body></html>

@@ -1,0 +1,5 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>註冊</title></head>
+<body><h1>註冊</h1>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">註冊</button></form>
+<a href="{% url 'login' %}">登入</a></body></html>

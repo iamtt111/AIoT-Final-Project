@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -34,6 +35,20 @@ class DecisionInputTests(TestCase):
         self.preference.user = self.user
         with self.assertRaises(ValidationError):
             validate_ownership(other_segment, self.preference, [snapshot])
+
+    def test_source_specific_freshness_boundaries(self):
+        policy = InputPolicy(None, True, "中部", 5, {"cwa:臺中市:week": timedelta(hours=8), "aqf_p_01": timedelta(hours=14), "aqx_p_432": timedelta(hours=2)})
+        cases: list[tuple[dict[str, Any], str, int]] = [
+            ({}, "uv-protection", 8),
+            ({"source_name": "環境部", "source_type": "aqf_p_01", "spatial_reference": "中部", "values": {"aqi": 55}, "quality": {"rain": "missing", "uv": "missing", "air": "spatially-coarse", "thermal": "missing"}}, "aqi-category", 14),
+            ({"source_name": "環境部", "source_type": "aqx_p_432", "data_kind": "observation", "spatial_reference": "測站", "station_id": "1", "station_name": "測站", "station_distance_km": 2, "values": {"aqi": 55}, "quality": {"rain": "missing", "uv": "missing", "air": "spatially-coarse", "thermal": "missing"}}, "aqi-category", 2),
+        ]
+        for changes, rule_id, hours in cases:
+            with self.subTest(source=changes.get("source_type", "cwa")):
+                row = self.snapshot(**changes)
+                rule = get_rule(rule_id, "1")
+                self.assertEqual(choose_snapshot(self.segment, [row], rule, at=self.at + timedelta(hours=hours), policy=policy)[0], row)
+                self.assertIsNone(choose_snapshot(self.segment, [row], rule, at=self.at + timedelta(hours=hours, seconds=1), policy=policy)[0])
 
     def test_quality_freshness_coverage_and_ambiguity(self):
         rule = get_rule("uv-protection", "1")

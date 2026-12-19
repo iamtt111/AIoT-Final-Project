@@ -19,6 +19,8 @@ class ItinerarySegment(models.Model):
     township = models.CharField(max_length=50, null=True, blank=True)
     latitude = models.FloatField(null=True, blank=True)
     longitude = models.FloatField(null=True, blank=True)
+    position_accuracy_m = models.FloatField(null=True, blank=True)
+    is_current = models.BooleanField(default=True)
     start_time = models.DateTimeField()
     end_time = models.DateTimeField()
     activity_type = models.CharField(max_length=100)
@@ -52,6 +54,23 @@ class PreferenceVersion(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["user", "version"], name="unique_user_preference_version")]
+
+
+class CurrentPreference(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="current_preference")
+    preference = models.ForeignKey(PreferenceVersion, null=True, blank=True, on_delete=models.PROTECT)
+
+
+class RawStationObservation(models.Model):
+    segment = models.ForeignKey(ItinerarySegment, on_delete=models.CASCADE, related_name="raw_observations")
+    station_id = models.CharField(max_length=40)
+    station_name = models.CharField(max_length=100)
+    aqi = models.FloatField(null=True)
+    published_at = models.DateTimeField()
+    fetched_at = models.DateTimeField()
+    distance_km = models.FloatField()
+    reference_type = models.CharField(max_length=30)
+    reference_source = models.CharField(max_length=200)
 
 
 class EnvironmentalSnapshot(models.Model):

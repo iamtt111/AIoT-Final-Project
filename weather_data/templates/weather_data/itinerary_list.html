@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>我的行程</title></head><body>
+<h1>我的行程</h1><a href="{% url 'itinerary-create' %}">新增行程</a> <a href="{% url 'preferences' %}">個人偏好</a>
+{% for trip in itineraries %}
+<section>
+  <h2>{{ trip.name }}</h2>
+  <ol>{% for segment in trip.current_segments %}
+    <li>{{ segment.place_name }}（{{ segment.county }}{{ segment.township }}）<br> {{ segment.start_time|date:"Y-m-d H:i" }} 至 {{ segment.end_time|date:"Y-m-d H:i" }}</li>
+  {% empty %}<li>尚無站點</li>{% endfor %}</ol>
+  <a href="{% url 'itinerary-edit' trip.pk %}">編輯行程</a> <a href="{% url 'itinerary-results' trip.pk %}">查看結果</a>
+</section>
+{% empty %}<p>尚無行程</p>{% endfor %}
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>登出</button></form></body></html>

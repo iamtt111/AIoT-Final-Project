@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>行程</title></head><body>
+<h1>行程</h1><p>時間以臺北時區為準，可跨日；定位須與所選行政區一致。</p>
+<form method="post">{% csrf_token %}
+<label>行程名稱 <input name="name" value="{{ name }}" maxlength="200" required></label>{% if name_error %}<p role="alert">請輸入行程名稱</p>{% endif %}
+{{ formset.management_form }}{{ formset.non_form_errors }}
+<div id="segments">{% for form in formset %}<fieldset class="segment"><legend>站點</legend>{{ form.as_p }}<button type="button" class="locate">使用目前位置</button> <button type="button" class="clear-location">改用行政區代表點</button><p class="location-status" role="status"></p></fieldset>{% endfor %}</div>
+<button type="button" id="add-segment">新增站點</button> <button type="submit">儲存行程</button></form>
+<template id="empty-segment"><fieldset class="segment"><legend>站點</legend>{{ formset.empty_form.as_p }}<button type="button" class="locate">使用目前位置</button> <button type="button" class="clear-location">改用行政區代表點</button><p class="location-status" role="status"></p></fieldset></template>
+{{ options|json_script:"township-options" }}
+<script>
+const options = JSON.parse(document.getElementById('township-options').textContent);
+function setup(box) {
+  const field = name => box.querySelector(`[name$="-${name}"]`);
+  const county = field('county'), township = field('township'), lat = field('latitude'), lon = field('longitude'), accuracy = field('accuracy'), status = box.querySelector('.location-status');
+  function clear() { lat.value = ''; lon.value = ''; accuracy.value = ''; status.textContent = '使用行政區代表點'; }
+  status.textContent = lat.value ? '已保存定位與精度' : '使用行政區代表點';
+  county.addEventListener('change', () => { township.replaceChildren(new Option('請選擇區／鄉鎮', '')); for (const name of options[county.value] || []) township.add(new Option(name, name)); });
+  box.querySelector('.clear-location').addEventListener('click', clear);
+  box.querySelector('.locate').addEventListener('click', () => { clear(); if (!navigator.geolocation) { status.textContent = '瀏覽器不支援定位'; return; } status.textContent = '正在取得位置…'; navigator.geolocation.getCurrentPosition(p => { lat.value = p.coords.latitude; lon.value = p.coords.longitude; accuracy.value = p.coords.accuracy; status.textContent = `定位誤差約 ${Math.ceil(p.coords.accuracy)} 公尺`; }, () => { clear(); status.textContent = '定位遭拒絕或無法取得，請使用行政區代表點'; }, {timeout: 10000, maximumAge: 0}); });
+}
+document.querySelectorAll('.segment').forEach(setup);
+document.getElementById('add-segment').addEventListener('click', () => { const total = document.getElementById('id_form-TOTAL_FORMS'); if (Number(total.value) >= 20) return; const html = document.getElementById('empty-segment').innerHTML.replaceAll('__prefix__', total.value); const container = document.getElementById('segments'); container.insertAdjacentHTML('beforeend', html); setup(container.lastElementChild); total.value = Number(total.value) + 1; });
+</script></body></html>

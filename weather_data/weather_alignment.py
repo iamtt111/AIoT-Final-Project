@@ -16,8 +16,8 @@ ELEMENTS = {
 }
 
 
-def weather_snapshots(segment: ItinerarySegment, records: list[dict], *, source_type: str, fetched_at: datetime, max_age: timedelta | None = None) -> list[EnvironmentalSnapshot]:
-    if max_age is None or max_age <= timedelta(0):
+def weather_snapshots(segment: ItinerarySegment, records: list[dict], *, source_type: str, fetched_at: datetime, max_age: timedelta | None = None, include_unverified: bool = False) -> list[EnvironmentalSnapshot]:
+    if (max_age is None and not include_unverified) or (max_age is not None and max_age <= timedelta(0)):
         return []
     result = []
     for row in records:
@@ -28,7 +28,10 @@ def weather_snapshots(segment: ItinerarySegment, records: list[dict], *, source_
         start, end, published = row.get("valid_from"), row.get("valid_until"), row.get("published_at")
         if not spec or not isinstance(published, datetime) or not all(isinstance(value, datetime) and value.utcoffset() is not None for value in (start, end, published, fetched_at)):
             continue
-        if not timedelta(0) <= fetched_at - published <= max_age:
+        if published > fetched_at:
+            continue
+        stale = max_age is not None and fetched_at - published > max_age
+        if stale and not include_unverified:
             continue
         if segment.start_time.utcoffset() is None or segment.end_time.utcoffset() is None:
             continue
@@ -45,11 +48,11 @@ def weather_snapshots(segment: ItinerarySegment, records: list[dict], *, source_
         if number is None or (value_name in {"precipitation_probability", "humidity"} and not 0 <= number <= 100) or (value_name == "uv_index" and number < 0):
             continue
         quality = {"rain": "missing", "uv": "missing", "air": "missing", "thermal": "missing"}
-        quality[aspect] = "available"
+        quality[aspect] = "stale" if stale else "available" if max_age is not None else "unavailable"
         result.append(EnvironmentalSnapshot(segment=segment, source_name="中央氣象署", source_type=source_type,
                       data_kind="forecast", published_at=published, fetched_at=fetched_at, valid_from=start,
                       valid_until=end, spatial_reference=f"{segment.county}{segment.township}",
                       reference_type="township", reference_source="中央氣象署鄉鎮預報代表點",
-                      limitations=["鄉鎮代表點預報可能無法代表行政區內所有地點"],
+                      limitations=["鄉鎮代表點預報可能無法代表行政區內所有地點"] + (["資料超過新鮮度門檻，僅供查閱"] if stale else ["新鮮度條件尚未確認，僅供查閱"] if max_age is None else []),
                       values={value_name: number}, quality=quality, synthetic=False))
     return result

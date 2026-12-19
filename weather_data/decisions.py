@@ -52,6 +52,7 @@ def decide_segment(segment: ItinerarySegment, preference: PreferenceVersion, sna
             limitations.append("使用合成測試資料，非真實官方資料")
         evidence = {"schema_version": 1, "template_version": "2", "subject": deepcopy(subject), "rule": {"id": rule_id, "version": "1", "source": source, "metadata": rule_metadata},
                     "evaluated_at": at.isoformat(), "policy": {"max_age_seconds": policy.max_age.total_seconds() if policy.max_age else None,
+                    "max_age_by_source_seconds": {key: value.total_seconds() for key, value in (policy.max_age_by_source or {}).items()},
                     "allow_spatially_coarse": policy.allow_spatially_coarse, "air_region": policy.air_region,
                     "max_station_distance_km": policy.max_station_distance_km}, "snapshot": snapshot_evidence(selected) if selected else None,
                     "result": deepcopy(result), "limitations": deepcopy(limitations)}

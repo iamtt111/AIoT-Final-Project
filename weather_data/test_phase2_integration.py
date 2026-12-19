@@ -8,6 +8,7 @@ from .forms import LocationChoiceForm
 from .forecast_service import align_forecasts, refresh_forecasts
 from .geography import Township, TownshipBoundary
 from .models import Itinerary, ItinerarySegment
+from unittest.mock import patch
 from .official_sources import SourceError, parse_cwa_forecast, parse_forecast
 from .snapshots import save_official_snapshot
 from .source_service import collect_sources
@@ -15,6 +16,56 @@ from .stations import Station, select_station, township_reference
 
 
 class Phase2IntegrationTests(TestCase):
+    def test_weekly_uv_is_aligned_independently_of_short_forecast(self):
+        user = get_user_model().objects.create_user(username="weekly-uv")
+        trip = Itinerary.objects.create(user=user, name="uv")
+        now = datetime(2026, 12, 18, tzinfo=timezone.utc)
+        segment = ItinerarySegment.objects.create(itinerary=trip, place_name="南區", county="臺中市", township="南區", start_time=now+timedelta(hours=1), end_time=now+timedelta(hours=2), activity_type="walk", outdoor_exposure="outdoor")
+        rows = [{"county": "臺中市", "township": "南區", "element": "紫外線指數", "published_at": now, "valid_from": now, "valid_until": now+timedelta(hours=4), "time": {"ElementValue": [{"UVIndex": "5"}]}}]
+        result = refresh_forecasts(segment, get_weather=lambda: [], get_weather_week=lambda: rows, get_air=lambda: [], townships=(Township("臺中市", "南區", "1"),), weather_max_age=timedelta(hours=8), air_max_age=timedelta(hours=14), weather_source="cwa:臺中市:short", clock=lambda: now)
+        self.assertEqual(len(result.snapshots), 1)
+        self.assertEqual(result.snapshots[0].source_type, "cwa:臺中市:week")
+        self.assertEqual(result.snapshots[0].values["uv_index"], 5)
+        self.assertEqual(result.quality["uv"], "available")
+
+    @patch("weather_data.forecast_service.validate_position", return_value="valid")
+    def test_future_segment_shows_latest_station_observation_without_using_it_for_decisions(self, validate):
+        user = get_user_model().objects.create_user(username="future-observation")
+        trip = Itinerary.objects.create(user=user, name="future")
+        now = datetime(2026, 12, 18, tzinfo=timezone.utc)
+        segment = ItinerarySegment.objects.create(itinerary=trip, place_name="南區", county="臺中市", township="南區", latitude=24.1, longitude=120.6, start_time=now+timedelta(days=1), end_time=now+timedelta(days=1, hours=1), activity_type="walk", outdoor_exposure="outdoor")
+        rows = [{"siteid": "1", "sitename": "附近測站", "latitude": 24.1, "longitude": 120.61, "published_at": now-timedelta(minutes=age), "aqi": aqi} for age, aqi in ((60, 20), (5, 42))]
+        result = refresh_forecasts(segment, get_weather=lambda: [], get_air=lambda: [], get_observations=lambda: rows, townships=(Township("臺中市", "南區", "1"),), weather_max_age=None, air_max_age=None, weather_source="cwa:臺中市:short", boundaries=(), position_accuracy_m=10, clock=lambda: now, include_unverified=True)
+        raw = segment.raw_observations.get()
+        self.assertEqual((raw.aqi, raw.published_at), (42, now-timedelta(minutes=5)))
+        self.assertEqual(result.snapshots, [])
+        self.assertEqual(result.quality["air"], "unavailable")
+
+    @patch("weather_data.forecast_service.validate_position", return_value="valid")
+    def test_current_raw_observation_is_saved_without_becoming_decision_input(self, validate):
+        user = get_user_model().objects.create_user(username="raw-observation")
+        trip = Itinerary.objects.create(user=user, name="test")
+        now = datetime(2026, 12, 18, tzinfo=timezone.utc)
+        segment = ItinerarySegment.objects.create(itinerary=trip, place_name="南區", county="臺中市", township="南區", latitude=24.1, longitude=120.6, start_time=now-timedelta(hours=1), end_time=now+timedelta(hours=1), activity_type="walk", outdoor_exposure="outdoor")
+        rows = [{"siteid": "1", "sitename": "附近測站", "latitude": 24.1, "longitude": 120.61, "published_at": now-timedelta(minutes=5), "aqi": 42, "pollutant": "PM2.5"}]
+        result = refresh_forecasts(segment, get_weather=lambda: [], get_air=lambda: [], get_observations=lambda: rows, townships=(Township("臺中市", "南區", "1"),), weather_max_age=None, air_max_age=None, weather_source="cwa:臺中市:short", boundaries=(), position_accuracy_m=10, clock=lambda: now, include_unverified=True)
+        raw = segment.raw_observations.get()
+        self.assertEqual((raw.station_id, raw.aqi, raw.published_at, raw.fetched_at), ("1", 42, now-timedelta(minutes=5), now))
+        self.assertEqual(result.snapshots, [])
+        self.assertEqual(result.quality["air"], "unavailable")
+
+    def test_unverified_forecasts_can_be_shown_but_not_marked_usable(self):
+        user = get_user_model().objects.create_user(username="unverified")
+        itinerary = Itinerary.objects.create(user=user, name="未確認資料")
+        now = datetime(2026, 12, 18, tzinfo=timezone.utc)
+        segment = ItinerarySegment.objects.create(itinerary=itinerary, place_name="南區", county="臺中市", township="南區", start_time=now + timedelta(days=1, hours=2), end_time=now + timedelta(days=1, hours=3), activity_type="walk", outdoor_exposure="outdoor")
+        rows = parse_forecast({"records": [{"area": "中部", "forecastdate": "2026-12-19", "timeperiod": "全日", "publishtime": "2026-12-18 08:00", "aqi": "55", "majorpollutant": ""}]})
+        result = align_forecasts(segment, weather=collect_sources({"weather": lambda: []})["weather"], air=collect_sources({"air": lambda: rows})["air"], townships=(Township("臺中市", "南區", "1"),), fetched_at=now + timedelta(hours=1), weather_max_age=None, air_max_age=None, include_unverified=True)
+        self.assertEqual(len(result.snapshots), 1)
+        self.assertEqual(result.snapshots[0].quality["air"], "unavailable")
+        self.assertIn("新鮮度條件尚未確認", result.snapshots[0].limitations[1])
+        self.assertEqual(result.quality["air"], "unavailable")
+
     def test_multi_stop_forecast_and_missing_fourth_day(self):
         user = get_user_model().objects.create_user(username="multi-stop")
         itinerary = Itinerary.objects.create(user=user, name="多站")

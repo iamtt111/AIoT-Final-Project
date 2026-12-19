@@ -16,6 +16,7 @@ class InputPolicy:
     allow_spatially_coarse: bool = False
     air_region: str | None = None
     max_station_distance_km: float | None = None
+    max_age_by_source: dict[str, timedelta] | None = None
 
 
 def validate_ownership(segment: ItinerarySegment, preference: PreferenceVersion, snapshots: list[EnvironmentalSnapshot]) -> None:
@@ -32,10 +33,13 @@ def validate_ownership(segment: ItinerarySegment, preference: PreferenceVersion,
 
 
 def choose_snapshot(segment: ItinerarySegment, snapshots: list[EnvironmentalSnapshot], rule: Rule, *, at: datetime, policy: InputPolicy) -> tuple[EnvironmentalSnapshot | None, str | None]:
-    if at.utcoffset() is None or policy.max_age is None or policy.max_age <= timedelta(0):
+    if at.utcoffset() is None or (policy.max_age is None and not policy.max_age_by_source):
         return None, "新鮮度條件或判斷時間未知"
     candidates = []
     for snapshot in snapshots:
+        max_age = (policy.max_age_by_source or {}).get(snapshot.source_type, policy.max_age)
+        if max_age is None or max_age <= timedelta(0):
+            continue
         if rule.aspect == "uv" and (snapshot.source_name != "中央氣象署" or not snapshot.source_type.startswith("cwa:")):
             continue
         if rule.aspect == "uv" and (not segment.county or not segment.township or snapshot.spatial_reference != f"{segment.county}{segment.township}" or snapshot.source_type not in {f"cwa:{segment.county}:short", f"cwa:{segment.county}:week"}):
@@ -62,7 +66,7 @@ def choose_snapshot(segment: ItinerarySegment, snapshots: list[EnvironmentalSnap
             continue
         if not (snapshot.valid_from <= segment.start_time < segment.end_time <= snapshot.valid_until):
             continue
-        if not (timedelta(0) <= at - snapshot.published_at <= policy.max_age and snapshot.published_at <= snapshot.fetched_at <= at):
+        if not (timedelta(0) <= at - snapshot.published_at <= max_age and snapshot.published_at <= snapshot.fetched_at <= at):
             continue
         if snapshot.data_kind == "observation" and segment.start_time > at:
             continue
