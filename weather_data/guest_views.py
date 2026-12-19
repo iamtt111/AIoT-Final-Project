@@ -15,18 +15,29 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 from django.utils import timezone
 
-from .language_drafts import parse_draft
+from .language_drafts import apply_explicit_geography, parse_draft, suggest_missing_districts
 from .llm_client import LanguageServiceError
 from .forms import LocationChoiceForm
 from .geography import GeographyError, load_townships, townships_by_county
 from .guest_weather import guest_forecasts
 from .guest_advice import answer_guest
-from .models import SavedGuestExperience
+from .models import AdviceFeedback, SavedGuestExperience
 from .preferences import PreferenceOptionsForm
 
 SESSION_KEY = "guest_conversation_v1"
 MAX_TEXT_BYTES = 8000
 SESSION_SECONDS = 3600
+FEEDBACK_HINTS = {"helpful": "先前的提醒有幫助，繼續保持清楚實用",
+                  "shorter": "使用者希望提醒更精簡",
+                  "clearer": "使用者希望提醒更清楚易懂",
+                  "accuracy": "使用者希望更審慎核對數據及限制"}
+
+
+def recent_advice_feedback(user):
+    if not user.is_authenticated:
+        return []
+    ratings = AdviceFeedback.objects.filter(user=user).order_by("-updated_at").values_list("rating", flat=True)[:3]
+    return [FEEDBACK_HINTS[rating] for rating in ratings if rating in FEEDBACK_HINTS]
 
 
 def save_pending_guest(request):
@@ -105,6 +116,16 @@ def guest_conversation(request):
         if request.POST.get("action") == "restart":
             request.session.pop(SESSION_KEY, None)
             return redirect("guest-conversation")
+        if request.POST.get("action") == "advice-feedback":
+            if not request.user.is_authenticated:
+                return HttpResponse("請先登入", status=403)
+            rating = request.POST.get("rating", "")
+            if not state.get("results") or not state.get("save_token") or rating not in FEEDBACK_HINTS:
+                return HttpResponse("無法儲存回饋", status=400)
+            AdviceFeedback.objects.update_or_create(user=request.user, result_token=state["save_token"], defaults={"rating": rating})
+            state["advice_feedback"] = rating
+            request.session[SESSION_KEY] = state
+            return redirect("guest-conversation")
         if request.POST.get("action") == "manual":
             request.session[SESSION_KEY] = {"turns": [], "draft": [{"place_name": "", "county": "", "township": "", "start_time": "", "end_time": ""}]}
             if not request.user.is_authenticated:
@@ -157,8 +178,9 @@ def guest_conversation(request):
             state.pop("chat", None)
             state.pop("advice", None)
             state.pop("advice_error", None)
+            state.pop("advice_feedback", None)
             try:
-                state["advice"] = answer_guest(state["results"], preference, "請整理各站預報、資料限制和適合的出門準備", [])
+                state["advice"] = answer_guest(state["results"], preference, "請用親切的繁體中文，依各站預報和使用者偏好，簡短整理適合的出門準備，例如外套或雨具；以短段落與重點條列呈現，資料不足時請說明", [], feedback_hints=recent_advice_feedback(request.user))
             except LanguageServiceError as exc:
                 state["advice_error"] = str(exc)
             state["save_token"] = str(uuid4())
@@ -170,7 +192,7 @@ def guest_conversation(request):
                 return redirect("guest-conversation")
             question = request.POST.get("question", "").strip()
             try:
-                response = answer_guest(state["results"], state.get("preference", ""), question, state.get("chat", []))
+                response = answer_guest(state["results"], state.get("preference", ""), question, state.get("chat", []), feedback_hints=recent_advice_feedback(request.user))
                 state["chat"] = [*state.get("chat", []), {"question": question, "answer": response["answer"]}][-4:]
                 request.session[SESSION_KEY] = state
                 return redirect("guest-conversation")
@@ -197,6 +219,11 @@ def guest_conversation(request):
                             row["township"] = ""
                         elif (row["county"], row["township"]) not in valid:
                             row["township"] = ""
+                    apply_explicit_geography(draft, townships, combined)
+                    try:
+                        suggest_missing_districts(draft, townships)
+                    except LanguageServiceError:
+                        pass
                 except GeographyError:
                     for row in draft:
                         row["county"], row["township"] = "", ""

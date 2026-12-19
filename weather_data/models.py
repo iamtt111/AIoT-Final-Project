@@ -20,6 +20,17 @@ class SavedGuestExperience(models.Model):
     feedback = models.TextField(blank=True)
 
 
+class AdviceFeedback(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="advice_feedback")
+    result_token = models.UUIDField()
+    rating = models.CharField(max_length=20, choices=[("helpful", "很有幫助"), ("shorter", "希望精簡一些"),
+                                                    ("clearer", "希望更清楚"), ("accuracy", "內容需要更準確")])
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "result_token"], name="unique_user_advice_feedback")]
+
+
 class ItinerarySegment(models.Model):
     itinerary = models.ForeignKey(Itinerary, on_delete=models.CASCADE, related_name="segments")
     place_name = models.CharField(max_length=200)

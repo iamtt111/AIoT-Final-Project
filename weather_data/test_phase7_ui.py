@@ -12,6 +12,18 @@ from .views import display_forecasts
 
 
 class SharedLayoutTests(TestCase):
+    def test_history_template_renders_icons_and_saved_trip_without_template_syntax(self):
+        saved = SimpleNamespace(pk=1, created_at=timezone.now(), payload={"confirmed": [{"place_name": "臺中車站"}], "turns": ["明天去臺中車站"]})
+        trip = SimpleNamespace(pk=2, name="週末行程", current_segments=[])
+        for context in ({"saved_experiences": [], "itineraries": []},
+                        {"saved_experiences": [saved], "itineraries": [trip]}):
+            html = render_to_string("weather_data/itinerary_list.html", context)
+            self.assertNotIn("{%", html)
+            self.assertNotIn("{{", html)
+            self.assertIn('<svg class="history-icon', html)
+        self.assertIn("臺中車站", html)
+        self.assertIn("週末行程", html)
+
     def test_forecast_preview_requires_full_coverage_and_is_separate_from_decisions(self):
         now = timezone.now()
         segment = SimpleNamespace(start_time=now + timedelta(hours=2), end_time=now + timedelta(hours=4))

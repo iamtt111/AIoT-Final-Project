@@ -5,13 +5,50 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from .language_drafts import parse_draft
+from .language_drafts import apply_explicit_geography, parse_draft, suggest_missing_districts
 from .llm_client import LanguageServiceError
 from .models import Itinerary
 from .geography import Township
 
 
 class DraftTests(TestCase):
+    def test_explicit_geography_overrides_wrong_model_suggestion(self):
+        towns = [Township("高雄市", "前鎮區", "1"), Township("高雄市", "左營區", "2"), Township("臺中市", "西區", "3")]
+        rows = [{"place_name": "高雄左營", "county": "高雄市", "township": "左營區"},
+                {"place_name": "前鎮", "county": "臺中市", "township": ""}]
+        apply_explicit_geography(rows, towns, "明天早上八點去高雄左營見朋友，下午三點再去前鎮逛街")
+        self.assertEqual((rows[1]["county"], rows[1]["township"]), ("高雄市", "前鎮區"))
+
+    @patch("weather_data.language_drafts.timezone.localdate", return_value=date(2026, 12, 19))
+    @patch("weather_data.language_drafts.request_json")
+    def test_colloquial_trip_ignores_unlocated_meal_and_preserves_places_and_times(self, request, today):
+        request.return_value = {"segments": [
+            {"place_name": "臺中車站", "county": "臺中市", "township": "中區", "time_evidence": {"start_time": "早上九點", "end_time": "早上九點"}},
+            {"place_name": "", "county": "", "township": "", "activity_type": "吃飯"},
+            {"place_name": "西區的美術館", "county": "臺中市", "township": "西區", "time_evidence": {"start_time": "下午兩點"}},
+        ]}
+        rows = parse_draft("明天早上九點搭車到台中車站，中午吃完飯後，下午兩點去西區的美術館走走", suggest_locations=True)
+        self.assertEqual([row["place_name"] for row in rows], ["台中車站", "西區的美術館"])
+        self.assertEqual([row["start_time"] for row in rows], ["2026-12-20T09:00", "2026-12-20T14:00"])
+        self.assertTrue(all(not row["end_time"] for row in rows))
+
+    @patch("weather_data.language_drafts.timezone.localdate", return_value=date(2026, 12, 19))
+    @patch("weather_data.language_drafts.request_json")
+    def test_colloquial_end_time_inherits_unique_relative_day(self, request, today):
+        request.return_value = {"segments": [{"place_name": "博物館", "time_evidence": {"start_time": "下午兩點", "end_time": "四點"}}]}
+        rows = parse_draft("後天下午兩點想去台北中正區的博物館逛逛，待到四點左右", suggest_locations=True)
+        self.assertEqual((rows[0]["start_time"], rows[0]["end_time"]), ("2026-12-21T14:00", "2026-12-21T16:00"))
+
+    @patch("weather_data.language_drafts.request_json")
+    def test_missing_district_suggestions_must_match_known_geography(self, request):
+        rows = [{"place_name": "臺中車站", "county": "臺中市", "township": ""},
+                {"place_name": "未知地點", "county": "臺中市", "township": ""}]
+        request.return_value = {"locations": [{"index": 0, "county": "台中市", "township": "中區"},
+                                               {"index": 1, "county": "臺北市", "township": "中正區"}]}
+        suggest_missing_districts(rows, [Township("臺中市", "中區", "1"), Township("臺北市", "中正區", "2")])
+        self.assertEqual(rows[0]["township"], "中區")
+        self.assertEqual(rows[1]["township"], "")
+
     @patch("weather_data.language_drafts.timezone.localdate", return_value=date(2026, 12, 19))
     @patch("weather_data.language_drafts.request_json")
     def test_relative_time_is_derived_from_original_evidence(self, ask, today):

@@ -1,0 +1,15 @@
+<svg class="history-icon {{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+{% if icon == 'route' %}<circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7.5 5H15a4 4 0 0 1 0 8H9a3 3 0 0 0 0 6h7.5"/>
+{% elif icon == 'clock' %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>
+{% elif icon == 'cloud' %}<path d="M6.5 18h10a4 4 0 0 0 .6-7.95A5.7 5.7 0 0 0 6 9.5 4.3 4.3 0 0 0 6.5 18Z"/><path d="M8 21h.01M12 21h.01M16 21h.01"/>
+{% elif icon == 'spark' %}<path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3ZM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/>
+{% elif icon == 'chat' %}<path d="M5 5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="M7 10h10M7 14h6"/>
+{% elif icon == 'sun' %}<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/>
+{% elif icon == 'rain' %}<path d="M3 12a9 9 0 0 1 18 0H3ZM12 12v6a2 2 0 0 0 4 0"/>
+{% elif icon == 'temperature' %}<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0Z"/><path d="M12 10v7"/>
+{% elif icon == 'air' %}<path d="M3 8h12a3 3 0 1 0-3-3M3 12h16a2 2 0 1 1-2 2M3 16h8a2 2 0 1 1-2 2"/>
+{% elif icon == 'arrow' %}<path d="M4 12h15M14 7l5 5-5 5"/>
+{% elif icon == 'back' %}<path d="M20 12H5M10 7l-5 5 5 5"/>
+{% elif icon == 'plus' %}<path d="M12 5v14M5 12h14"/>
+{% else %}<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 14h3M8 17h6"/>{% endif %}
+</svg>

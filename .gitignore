@@ -7,7 +7,8 @@ __pycache__/
 build/
 dist/
 staticfiles/
-local_data/
+local_data/*
+!local_data/town-boundaries-1140318.zip
 *.egg-info/
 *.py[cod]
 *.sqlite3
@@ -15,3 +16,4 @@ local_data/
 .env.*
 .env *
 !.env.example
+.vercel/

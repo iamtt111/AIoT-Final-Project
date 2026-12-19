@@ -35,6 +35,18 @@ class GuestAdviceTests(SimpleTestCase):
         request.assert_not_called()
 
     @patch("weather_data.guest_advice.request_json")
+    def test_retries_invalid_numbers_with_personalized_grounded_answer(self, request):
+        request.side_effect = [
+            {"answer": "氣溫 30 度", "references": ["0:0"]},
+            {"answer": "你比較怕曬，出門記得準備防曬用品。", "references": ["0:0"]},
+        ]
+        result = answer_guest(self.results, "怕曬", "行前提醒", [])
+        self.assertIn("防曬", result["answer"])
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(request.call_args.args[1]["preference"], "怕曬")
+        self.assertIn("不使用阿拉伯數字", request.call_args.args[0])
+
+    @patch("weather_data.guest_advice.request_json")
     def test_four_stop_input_is_compact_and_preserves_all_evidence(self, request):
         item = {"key": "precipitation_probability", "value": 30, "data_kind": "forecast", "source": "中央氣象署",
                 "location": "臺北市中正區", "published_at": "2026-12-19T11:00:00+08:00",

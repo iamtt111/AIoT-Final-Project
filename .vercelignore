@@ -1,0 +1,14 @@
+.git
+.agents
+.codex
+.venv
+__pycache__
+*.pyc
+*.sqlite3
+.env
+.env.*
+.vercel
+.mypy_cache
+.ruff_cache
+docs
+tests

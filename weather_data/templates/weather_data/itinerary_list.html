@@ -1,13 +1,52 @@
 {% extends 'weather_data/base.html' %}
-{% block title %}我的行程 | 個人化天氣主播{% endblock %}
+{% block title %}旅程回顧 | 個人化天氣主播{% endblock %}
 {% block content %}
-<div class="section-heading"><div><span class="journey-kicker">YOUR JOURNEYS</span><h1>歷史紀錄</h1><p>查看已保存的行程與之前的天氣查詢。</p></div><a class="button" href="{% url 'guest-conversation' %}">開始新對話</a></div>
-{% for trip in itineraries %}
-<section class="trip-card">
-  <h2>{{ trip.name }}</h2>
-  <ol>{% for segment in trip.current_segments %}
-    <li>{{ segment.place_name }}（{{ segment.county }}{{ segment.township }}）<br> {{ segment.start_time|date:"Y-m-d H:i" }} 至 {{ segment.end_time|date:"Y-m-d H:i" }}</li>
-  {% empty %}<li>尚無站點</li>{% endfor %}</ol>
-  <div class="trip-actions"><a href="{% url 'itinerary-edit' trip.pk %}">編輯行程</a><a class="button" href="{% url 'itinerary-results' trip.pk %}">查看結果</a><a href="{% url 'feedback-edit' trip.pk %}">行後回饋</a></div>
-</section>
-{% empty %}<p>尚無行程，建立行程後即可查看各站建議</p>{% endfor %}{% if saved_experiences %}<h2>已保存的體驗結果</h2>{% for saved in saved_experiences %}<p><a href="{% url 'saved-guest-detail' saved.pk %}">{{ saved.created_at }} 的體驗結果</a></p>{% endfor %}{% endif %}<p><a href="{% url 'candidate-list' %}">查看偏好調整候選</a></p>{% endblock %}
+<div class="history-page">
+  <header class="history-hero">
+    <div>
+      <p class="history-eyebrow">YOUR TRAVEL JOURNAL <span></span></p>
+      <h1>把走過的天氣，<br><em>好好收藏。</em></h1>
+      <p>每一趟出發都有自己的天氣<br />回來看看，你曾經準備好的那些日子。</p>
+      <a class="history-primary" href="{% url 'guest-conversation' %}">{% include 'weather_data/history_icon.html' with icon='plus' %} 規劃下一趟</a>
+    </div>
+    <div class="history-hero-art" aria-hidden="true"><span class="history-art-sun"></span><span
+        class="history-art-hill history-art-hill-back"></span><span class="history-art-hill"></span>{% include 'weather_data/history_icon.html' with icon='cloud' %}<span class="history-art-caption">A LITTLE WEATHER<br>FOR
+        EVERY JOURNEY</span></div>
+  </header>
+  <div class="history-section-title">
+    <div>
+      <p class="history-eyebrow">SAVED MOMENTS</p>
+      <h2>你的旅程收藏</h2>
+      <p>點開看看當時的天氣和提醒</p>
+    </div><span class="history-count">{{ saved_experiences|length }} 筆收藏</span>
+  </div>
+  {% if saved_experiences %}<div class="history-grid">
+    {% for saved in saved_experiences %}<article class="history-card">
+      <div class="history-card-top"><span class="history-card-icon">{% include 'weather_data/history_icon.html' with icon='route' %}</span><span class="history-tag">天氣收藏</span></div>
+      <h3>{% for stop in saved.payload.confirmed|slice:':2' %}{% if not forloop.first %}<span
+          class="history-route-arrow"> → </span>{% endif %}{% firstof stop.place_name stop.township stop.county '行程站點' %}{% empty %}一趟天氣旅程{% endfor %}{% if saved.payload.confirmed|length > 2 %} <span class="history-more">等 {{ saved.payload.confirmed|length }} 站</span>{% endif %}</h3>
+      <p class="history-card-copy">{% if saved.payload.turns %}{{ saved.payload.turns.0|truncatechars:55 }}{% else %}回顧這趟行程的天氣與準備提醒{% endif %}</p>
+      <div class="history-card-bottom"><span>{% include 'weather_data/history_icon.html' with icon='clock' %} 收藏於 {{ saved.created_at|date:'Y/m/d H:i' }}</span><a href="{% url 'saved-guest-detail' saved.pk %}"
+          aria-label="查看 {{ saved.created_at|date:'Y/m/d H:i' }} 的旅程收藏">回顧旅程 {% include 'weather_data/history_icon.html' with icon='arrow' %}</a></div>
+    </article>{% endfor %}
+  </div>{% elif not itineraries %}<div class="history-empty"><span class="history-card-icon">{% include 'weather_data/history_icon.html' with icon='cloud' %}</span>
+    <h3>你的第一趟旅程，準備出發了嗎？</h3>
+    <p>規劃行程並保存結果，天氣回憶就會出現在這裡。</p><a href="{% url 'guest-conversation' %}">聊聊下一趟行程 {% include 'weather_data/history_icon.html' with icon='arrow' %}</a>
+  </div>{% endif %}
+  {% if itineraries %}<div class="history-section-title history-other-heading">
+    <div>
+      <p class="history-eyebrow">MORE JOURNEYS</p>
+      <h2>其他已建立的行程</h2>
+      <p>繼續查看、編輯或分享旅途感受</p>
+    </div>
+  </div>
+  <div class="history-grid">
+    {% for trip in itineraries %}<article class="history-card history-trip-card">
+      <div class="history-card-top"><span class="history-card-icon">{% include 'weather_data/history_icon.html' with icon='route' %}</span><span class="history-tag">行程</span></div>
+      <h3>{{ trip.name }}</h3>
+      <ul class="history-stops">{% for segment in trip.current_segments %}<li><strong>{% firstof segment.place_name segment.township '行程站點' %}</strong><span>{{ segment.start_time|date:'m/d H:i' }} – {{ segment.end_time|date:'m/d H:i' }}</span></li>{% empty %}<li>還沒有加入站點</li>{% endfor %}</ul>
+      <div class="history-trip-actions"><a href="{% url 'itinerary-edit' trip.pk %}">編輯</a><a
+          href="{% url 'feedback-edit' trip.pk %}">分享感受</a><a href="{% url 'itinerary-results' trip.pk %}">查看天氣 {% include 'weather_data/history_icon.html' with icon='arrow' %}</a></div>
+    </article>{% endfor %}</div>{% endif %}
+</div>
+{% endblock %}

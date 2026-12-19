@@ -5,16 +5,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}個人化天氣主播{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'weather_data/site.css' %}">
+  <link rel="stylesheet" href="{% static 'weather_data/site.css' %}?v=20261219-5">
 </head>
 <body>
   <a class="skip-link" href="#main-content">跳至主要內容</a>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="{% url 'guest-conversation' %}"><span class="brand-icon" aria-hidden="true">☀</span><span><strong>個人化天氣主播</strong><small>依你的行程與感受，整理出門前的天氣提醒</small></span></a>
+      <a class="brand" href="{% url 'guest-conversation' %}"><span class="brand-icon">{% include 'weather_data/history_icon.html' with icon='sun' %}</span><span><strong>個人化天氣主播</strong><small>你的每一趟出發，都有天氣陪伴</small></span></a>
       <nav aria-label="主要導覽">
         {% if user.is_authenticated %}
-        <a href="{% url 'itinerary-list' %}">📚 歷史紀錄</a>
+        <a class="history-nav-link" href="{% url 'itinerary-list' %}">{% include 'weather_data/history_icon.html' with icon='route' %} 歷史紀錄</a>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="nav-button" type="submit">登出</button></form>
         {% else %}
         <a href="{% url 'login' %}">登入</a><a href="{% url 'register' %}">註冊</a>

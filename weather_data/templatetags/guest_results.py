@@ -15,17 +15,24 @@ def unique_guest_sources(results):
     seen = {}
     output = []
     for row in group_guest_results(results):
-        for source in row["sources"]:
-            key = (source.get("source"), source.get("published_at"))
+        sources = list(row["sources"])
+        if row.get("observation"):
+            sources.append(row["observation"])
+        for source in sources:
+            key = (source.get("source"), source.get("published_at"), source.get("data_kind"))
             if key not in seen:
                 entry = dict(source)
                 entry["limitations"] = list(source.get("limitations") or [])
+                entry["locations"] = []
                 seen[key] = entry
                 output.append(entry)
-            else:
-                for limitation in source.get("limitations") or []:
-                    if limitation not in seen[key]["limitations"]:
-                        seen[key]["limitations"].append(limitation)
+            entry = seen[key]
+            location = source.get("location")
+            if location and location not in entry["locations"]:
+                entry["locations"].append(location)
+            for limitation in source.get("limitations") or []:
+                if limitation not in entry["limitations"]:
+                    entry["limitations"].append(limitation)
     return output
 
 
@@ -51,7 +58,7 @@ def assistant_format(value):
             parts.append("<ul>" + "".join(f"<li>{item}</li>" for item in list_items) + "</ul>")
             list_items.clear()
 
-    for line in str(value or "").splitlines():
+    for line in str(value or "").replace("\\r\\n", "\n").replace("\\n", "\n").splitlines():
         stripped = line.strip()
         if re.match(r"^[-*]\s+", stripped):
             list_items.append(inline(re.sub(r"^[-*]\s+", "", stripped)))

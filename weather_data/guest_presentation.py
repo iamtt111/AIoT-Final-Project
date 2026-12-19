@@ -46,9 +46,13 @@ def group_guest_results(results):
         for (key, clip_from, clip_until), (_, item) in chosen.items():
             groups.setdefault(key, []).append({"value": item.get("value"),
                 "start": timezone.localtime(clip_from).strftime("%m/%d %H:%M"),
-                "end": timezone.localtime(clip_until).strftime("%m/%d %H:%M"), "sort": clip_from})
+                "end": timezone.localtime(clip_until).strftime("%m/%d %H:%M"), "sort": clip_from,
+                "show_time": clip_from != start or clip_until != end})
         grouped: list[dict] = []
         for metric_key, metric_readings in groups.items():
+            if len(metric_readings) > 1:
+                for reading in metric_readings:
+                    reading["show_time"] = True
             grouped.append({"key": metric_key, "readings": sorted(metric_readings, key=_reading_time)})
         output.append({**row, "metric_groups": grouped, "sources": sources})
     return output

@@ -57,7 +57,7 @@ def guest_forecasts(confirmed, townships):
                         "display_valid_until": timezone.localtime(snapshot.valid_until).strftime("%m/%d %H:%M"),
                         "limitations": snapshot.limitations})
         observation = None
-        if not any(key == "aqi" for key, _, _ in selected):
+        if weather_records:
             reference = township_reference(weather_records, segment.county, segment.township)
             if reference:
                 try:

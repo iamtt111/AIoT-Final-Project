@@ -12,7 +12,7 @@ from .geography import Township
 from .llm_client import LanguageServiceError
 from .official_sources import SourceError
 from .guest_weather import guest_forecasts
-from .models import SavedGuestExperience
+from .models import AdviceFeedback, SavedGuestExperience
 
 
 class GuestConversationTests(TestCase):
@@ -26,6 +26,9 @@ class GuestConversationTests(TestCase):
     def test_guest_can_start_manually_when_model_is_unavailable(self, towns):
         response = self.client.post(reverse("guest-conversation"), {"action": "manual"}, follow=True)
         self.assertContains(response, "檢查或修改地點與時間")
+        self.assertContains(response, 'class="stop-place"')
+        self.assertContains(response, 'class="stop-time-start"')
+        self.assertContains(response, 'class="stop-time-end"')
         self.assertNotIn("confirmed", self.client.session[SESSION_KEY])
 
     @patch("weather_data.guest_views.timezone.localdate")
@@ -149,6 +152,27 @@ class GuestConversationTests(TestCase):
         self.assertIn("目前測站觀測不是行程時段預報", result["observation"]["limitations"])
         self.assertIn("觀測超過專案測試新鮮度上限，僅供查閱", result["observation"]["limitations"])
 
+    @patch("weather_data.guest_weather.air_forecast_snapshots")
+    @patch("weather_data.guest_weather.fetch_configured_latest_forecast", return_value=[])
+    @patch("weather_data.guest_weather.air_region", return_value="中部")
+    @patch("weather_data.guest_weather.fetch_configured_dataset", return_value={})
+    @patch("weather_data.guest_weather.parse_aqi")
+    @patch("weather_data.guest_weather.parse_cwa_forecast")
+    def test_station_is_available_alongside_air_forecast(self, parse_weather, parse_air, fetch, region, latest, snapshots):
+        from types import SimpleNamespace
+
+        now = timezone.now()
+        parse_weather.return_value = [{"county": "臺中市", "township": "西區", "latitude": 24.14, "longitude": 120.66}]
+        parse_air.return_value = [{"siteid": "1", "sitename": "測試站", "latitude": 24.14, "longitude": 120.66,
+                                   "published_at": now, "aqi": 55}]
+        snapshots.return_value = [SimpleNamespace(values={"aqi": 60}, valid_from=now, valid_until=now + timedelta(hours=3),
+            published_at=now, source_name="環境部", spatial_reference="中部", limitations=[])]
+        stop = {"county": "臺中市", "township": "西區", "start_time": (now + timedelta(hours=1)).isoformat(),
+                "end_time": (now + timedelta(hours=2)).isoformat()}
+        result = guest_forecasts([stop], ())[0]
+        self.assertEqual(result["values"][0]["data_kind"], "forecast")
+        self.assertEqual(result["observation"]["location"], "測試站")
+
     @patch("weather_data.guest_weather.air_region", return_value=None)
     @patch("weather_data.guest_weather.fetch_configured_dataset", side_effect=SourceError("暫時不可用"))
     def test_source_failure_reports_unavailable_without_fabricating_values(self, fetch, region):
@@ -192,6 +216,20 @@ class GuestConversationTests(TestCase):
                                 "preference": "怕曬", "results": [{"stop": {"township": "西區"}, "values": [], "warnings": []}],
                                 "save_token": str(uuid4())}
         session.save()
+
+    def test_advice_feedback_requires_login_and_is_user_isolated(self):
+        from .guest_views import recent_advice_feedback
+
+        self.prepare_result()
+        url = reverse("guest-conversation")
+        self.assertEqual(self.client.post(url, {"action": "advice-feedback", "rating": "shorter"}).status_code, 403)
+        user = get_user_model().objects.create_user(username="advice-owner")
+        other = get_user_model().objects.create_user(username="advice-other")
+        self.client.force_login(user)
+        self.assertEqual(self.client.post(url, {"action": "advice-feedback", "rating": "shorter"}).status_code, 302)
+        self.assertEqual(AdviceFeedback.objects.count(), 1)
+        self.assertIn("更精簡", recent_advice_feedback(user)[0])
+        self.assertEqual(recent_advice_feedback(other), [])
 
     def test_save_only_after_explicit_choice_and_registration(self):
         self.prepare_result()
@@ -249,6 +287,7 @@ class GuestConversationTests(TestCase):
         response = self.client.post(url, {"action": "fetch", "preference": "怕曬"}, follow=True)
         self.assertContains(response, "請留意防曬")
         self.assertContains(response, "紫外線指數：3")
+        self.assertNotContains(response, "查看資料來源與限制")
         self.client.post(url, {"action": "ask", "question": "為什麼？"})
         self.client.post(url, {"action": "save"})
         self.client.post(reverse("register"), {"username": "full-guest", "password1": "Safe-password-724!", "password2": "Safe-password-724!"})
