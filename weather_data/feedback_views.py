@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 from .feedback import completed_trip, generate_candidates, resolve_candidate, save_feedback
 from .feedback_forms import FeedbackForm
 from .models import CurrentPreference, FeedbackVersion, Itinerary, PreferenceCandidate
-from .preferences import PREFERENCE_CHOICES
+from .preferences import PREFERENCE_CHOICES, PreferenceOptionsForm
 
 
 @login_required
@@ -39,6 +39,8 @@ def candidate_list(request):
     for candidate in candidates:
         candidate.is_stale = candidate.status == "pending" and (not current or current.preference_id != candidate.base_preference_id)
         candidate.value_label = dict(PREFERENCE_CHOICES.get(candidate.preference_key, ())).get(candidate.proposed_value, candidate.proposed_value)
+        preference_field = PreferenceOptionsForm.base_fields.get(candidate.preference_key)
+        candidate.preference_label = preference_field.label if preference_field else "偏好"
         candidate.legacy_fields = [(key, getattr(candidate.base_preference, key)) for key, choices in PREFERENCE_CHOICES.items()
                                    if getattr(candidate.base_preference, key) not in dict(choices)]
         ids = [item.get("id") for item in candidate.evidence]

@@ -7,6 +7,19 @@ from .weather_alignment import weather_snapshots
 
 
 class WeatherAlignmentTests(SimpleTestCase):
+    def test_partial_forecast_is_view_only_and_preserves_original_interval(self):
+        start = datetime(2026, 12, 18, 23, tzinfo=timezone.utc)
+        segment = ItinerarySegment(county="臺中市", township="南區", start_time=start, end_time=start + timedelta(hours=4))
+        row = {"county": "臺中市", "township": "南區", "element": "3小時降雨機率", "published_at": start,
+               "valid_from": start, "valid_until": start + timedelta(hours=2),
+               "time": {"ElementValue": [{"ProbabilityOfPrecipitation": "35"}]}}
+        partial = weather_snapshots(segment, [row], source_type="fixture", fetched_at=start, max_age=timedelta(hours=1), allow_partial=True)
+        self.assertEqual(len(partial), 1)
+        self.assertEqual(partial[0].quality["rain"], "unavailable")
+        self.assertEqual(partial[0].valid_until, row["valid_until"])
+        self.assertIn("僅涵蓋行程部分時段", partial[0].limitations)
+        self.assertEqual(weather_snapshots(segment, [row], source_type="fixture", fetched_at=start, max_age=timedelta(hours=1)), [])
+
     def test_matches_only_full_interval_and_selected_township(self):
         start = datetime(2026, 12, 18, 23, tzinfo=timezone.utc)
         segment = ItinerarySegment(county="臺中市", township="南區", start_time=start, end_time=start + timedelta(hours=2))

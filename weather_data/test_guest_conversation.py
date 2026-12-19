@@ -22,6 +22,25 @@ class GuestConversationTests(TestCase):
         self.assertContains(response, "傳送至 Groq")
 
     @patch("weather_data.guest_views.load_townships", return_value=(Township("臺中市", "西區", "1"),))
+    def test_guest_can_start_manually_when_model_is_unavailable(self, towns):
+        response = self.client.post(reverse("guest-conversation"), {"action": "manual"}, follow=True)
+        self.assertContains(response, "檢查或修改地點與時間")
+        self.assertNotIn("confirmed", self.client.session[SESSION_KEY])
+
+    @patch("weather_data.guest_views.timezone.localdate")
+    @patch("weather_data.guest_views.load_townships", return_value=(Township("臺北市", "中正區", "1"),))
+    @patch("weather_data.guest_views.parse_draft")
+    def test_tomorrow_and_suggested_district_are_shown_for_confirmation(self, parse, towns, localdate):
+        from datetime import date
+        localdate.return_value = date(2026, 12, 19)
+        parse.return_value = [{"place_name": "台北火車站", "county": "台北市", "township": "中正區", "start_time": "", "end_time": ""}]
+        response = self.client.post(reverse("guest-conversation"), {"text": "我明天想要去台北火車站"}, follow=True)
+        self.assertContains(response, "2026-12-20")
+        self.assertContains(response, "建議行政區：臺北市中正區")
+        self.assertContains(response, "大約出發時間")
+        self.assertNotIn("confirmed", self.client.session[SESSION_KEY])
+
+    @patch("weather_data.guest_views.load_townships", return_value=(Township("臺中市", "西區", "1"),))
     @patch("weather_data.guest_views.parse_draft")
     def test_dialogue_is_session_isolated_and_can_restart(self, parse, townships):
         parse.return_value = [{"place_name": "美術館", "county": "臺中市", "township": "西區", "start_time": "", "end_time": ""}]
@@ -130,6 +149,32 @@ class GuestConversationTests(TestCase):
         self.assertEqual(result["values"], [])
         self.assertIsNone(result["observation"])
         self.assertIn("部分氣象預報來源暫時不可用", result["warnings"])
+
+    @patch("weather_data.guest_weather.air_region", return_value=None)
+    @patch("weather_data.guest_weather.fetch_configured_dataset", return_value={})
+    @patch("weather_data.guest_weather.parse_cwa_forecast")
+    def test_partial_intervals_are_presented_without_claiming_full_coverage(self, parse, fetch, region):
+        now = timezone.now()
+        base = {"county": "臺中市", "township": "西區", "element": "3小時降雨機率", "published_at": now,
+                "time": {"ElementValue": [{"ProbabilityOfPrecipitation": "30"}]}}
+        parse.return_value = [{**base, "valid_from": now, "valid_until": now + timedelta(hours=3)},
+                              {**base, "valid_from": now + timedelta(hours=3), "valid_until": now + timedelta(hours=6)}]
+        stop = {"county": "臺中市", "township": "西區", "start_time": (now + timedelta(hours=2)).isoformat(),
+                "end_time": (now + timedelta(hours=5)).isoformat()}
+        result = guest_forecasts([stop], ())[0]
+        self.assertEqual(len(result["values"]), 2)
+        self.assertTrue(all("僅涵蓋行程部分時段" in item["limitations"] for item in result["values"]))
+
+    @patch("weather_data.guest_views.answer_guest", return_value={"answer": "請留意防曬", "references": ["0:0"]})
+    @patch("weather_data.guest_views.guest_forecasts", return_value=[{"stop": {}, "values": [], "warnings": []}])
+    @patch("weather_data.guest_views.load_townships", return_value=(Township("臺中市", "西區", "1"),))
+    def test_selected_preferences_reach_assistant_without_saving_profile(self, towns, fetch, answer):
+        self.prepare_result()
+        self.client.post(reverse("guest-conversation"), {"action": "fetch", "rain_tolerance": "umbrella", "sun_protection_priority": "sunscreen", "air_quality_sensitivity": "mask", "thermal_preference": "cold"})
+        self.assertIn("偏好攜帶雨傘", answer.call_args.args[1])
+        self.assertIn("偏好準備防曬乳", answer.call_args.args[1])
+        from .models import PreferenceVersion
+        self.assertFalse(PreferenceVersion.objects.exists())
 
     def prepare_result(self):
         session = self.client.session

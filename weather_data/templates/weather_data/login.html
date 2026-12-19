@@ -1,5 +1,5 @@
 {% extends 'weather_data/base.html' %}
 {% block title %}登入 | 個人化天氣主播{% endblock %}
-{% block content %}<h1>登入</h1>
+{% block content %}<div class="page-intro"><span class="journey-kicker">WELCOME BACK</span><h1>歡迎回來</h1><p>登入後可查看保存的行程與偏好。</p></div><section class="account-panel"><h2>登入</h2>
 <form method="post">{% csrf_token %}{{ form.as_p }}<input type="hidden" name="next" value="{{ next }}"><button type="submit">登入</button></form>
-<a href="{% url 'register' %}">註冊</a>{% endblock %}
+<p>還沒有帳號？<a href="{% url 'register' %}">註冊</a></p></section>{% endblock %}

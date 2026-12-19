@@ -56,10 +56,14 @@ def _relative_time(quote: object, original: str) -> str:
     return f"{date.isoformat()}T{hour:02d}:{minute:02d}"
 
 
-def parse_draft(text: str) -> list[dict[str, str]]:
+def parse_draft(text: str, *, suggest_locations: bool = False) -> list[dict[str, str]]:
     if not isinstance(text, str) or not text.strip() or len(text.encode("utf-8")) > 8000:
         raise LanguageServiceError("請輸入不超過限制的行程描述")
-    result = request_json(PROMPT, {"text": text})
+    prompt = PROMPT
+    if suggest_locations:
+        prompt = prompt.replace("其他欄位只抄錄原文可直接找到的文字，不確定留空，不要猜測", "地點名稱與活動應依原文抄錄，不確定的時間與其他欄位留空")
+        prompt += " 地點名稱可推測所屬台灣縣市與區鄉鎮，分別填入 county 與 township，無法判定留空；這些只是待使用者確認的建議。"
+    result = request_json(prompt, {"text": text})
     rows = result.get("segments")
     if not isinstance(rows, list) or not 1 <= len(rows) <= 20:
         raise LanguageServiceError("無法解析行程草稿，請修改描述後再試")
@@ -76,10 +80,12 @@ def parse_draft(text: str) -> list[dict[str, str]]:
             if not isinstance(value, str) or len(value) > 200:
                 raise LanguageServiceError("行程草稿格式無效")
             value = value.strip()
-            item[key] = value if value and value in text else ""
+            item[key] = value if value and (value in text or (suggest_locations and key in {"county", "township"})) else ""
         for field in ("start_time", "end_time"):
             if not item[field]:
                 item[field] = _relative_time(evidence.get(field), text)
+        if suggest_locations and len(rows) == 1 and not item["start_time"]:
+            item["start_time"] = _relative_time(text, text)
         if item["outdoor_exposure"] not in {"", "outdoor", "indoor", "mixed"}:
             item["outdoor_exposure"] = {"戶外": "outdoor", "室內": "indoor", "室內外": "mixed"}.get(item["outdoor_exposure"], "")
         if item["outdoor_exposure"] not in {"", "outdoor", "indoor", "mixed"}:

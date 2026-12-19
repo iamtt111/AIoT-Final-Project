@@ -1,9 +1,9 @@
 {% extends 'weather_data/base.html' %}
 {% block title %}個人偏好 | 個人化天氣主播{% endblock %}
-{% block content %}<h1>個人偏好</h1>
-<p>請選擇最符合你的準備方式或感受。偏好不會移除重要防護提醒；降雨及冷熱判斷尚無確認依據，相關選項目前只保存你的偏好。</p>
-{% if preference %}<p>目前版本：{{ preference.version }}</p>{% else %}<p>目前沒有啟用中的偏好</p>{% endif %}
+{% block content %}<div class="page-intro"><span class="journey-kicker">YOUR PREFERENCES</span><h1>你的出門習慣</h1><p>選擇你平常的準備方式，讓天氣助理更了解你。</p></div>
+<section class="settings-panel"><p>偏好不會移除重要防護提醒。雨具與冷熱選項目前僅保存，不會觸發對應天氣判斷。</p>
+{% if not preference %}<p>目前沒有啟用中的偏好</p>{% endif %}
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-<form method="post">{% csrf_token %}{{ form.as_p }}<input type="hidden" name="version" value="{{ preference.version|default_if_none:'' }}"><button type="submit">儲存偏好</button></form>
-{% if preference %}<form method="post" action="{% url 'preference-deactivate' %}">{% csrf_token %}<input type="hidden" name="version" value="{{ preference.version }}"><button type="submit">停用目前偏好</button></form>{% endif %}
+<form method="post">{% csrf_token %}<div class="preference-grid">{% for field in form %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}</div><input type="hidden" name="version" value="{{ preference.version|default_if_none:'' }}"><button type="submit">儲存偏好</button></form>
+{% if preference %}<details><summary>管理偏好</summary><p>停用目前偏好後，過去的行程結果仍會保留。</p><form method="post" action="{% url 'preference-deactivate' %}">{% csrf_token %}<input type="hidden" name="version" value="{{ preference.version }}"><button class="journey-secondary" type="submit">停用目前偏好</button></form></details>{% endif %}</section>
 {% endblock %}

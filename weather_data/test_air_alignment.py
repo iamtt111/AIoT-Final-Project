@@ -30,3 +30,7 @@ class AirForecastAlignmentTests(SimpleTestCase):
         self.assertEqual(air_forecast_snapshots(segment, [row], region="中部", fetched_at=start, max_age=timedelta(hours=6)), [])
         self.assertEqual(air_forecast_snapshots(segment, [row], region=None, fetched_at=start, max_age=timedelta(hours=6)), [])
         self.assertEqual(air_forecast_snapshots(segment, [row], region="中部", fetched_at=start), [])
+        partial = air_forecast_snapshots(segment, [row], region="中部", fetched_at=start, max_age=timedelta(hours=6), allow_partial=True)
+        self.assertEqual(len(partial), 1)
+        self.assertEqual(partial[0].quality["air"], "unavailable")
+        self.assertIn("僅涵蓋行程部分時段", partial[0].limitations)

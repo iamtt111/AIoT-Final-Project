@@ -1,10 +1,7 @@
 {% extends 'weather_data/base.html' %}
 {% block title %}我的行程 | 個人化天氣主播{% endblock %}
 {% block content %}
-<nav class="steps" aria-label="行程規劃步驟"><span class="step active" aria-current="step">1. 建立行程</span><span aria-hidden="true">→</span><span class="step">2. 確認行程</span><span aria-hidden="true">→</span><span class="step">3. 出門指南</span></nav>
-<div class="hero"><div><span class="eyebrow">每日出行 · 氣象與空品整理</span><h1>讓每一次出門，都有準備。</h1><p>用一句話說出你的目的地、時間與活動，整理專屬於你的出門提醒</p></div><div class="hero-art" aria-hidden="true"><span>☀</span><span>☁</span></div></div>
-<section class="planning-card"><h2>告訴我你的行程</h2><p>用自然語言描述，或自行輸入每一站</p><form method="post" action="{% url 'itinerary-draft' %}">{% csrf_token %}<label class="visually-hidden" for="trip-description">行程描述</label><textarea id="trip-description" name="text" required maxlength="8000" placeholder="例如：明天早上到臺中車站散步，下午去西區參觀美術館"></textarea><p class="privacy-note">文字會傳送至 Groq 處理，請避免輸入不必要的個人資料</p><div class="action-row"><button type="submit">建立我的行程草稿</button><a class="button secondary" href="{% url 'itinerary-create' %}">手動建立行程</a></div></form></section>
-<div class="section-heading"><div><span class="eyebrow">YOUR TRIPS</span><h2>我的行程</h2></div><a href="{% url 'itinerary-draft' %}">用文字建立草稿</a></div>
+<div class="section-heading"><div><span class="journey-kicker">YOUR JOURNEYS</span><h1>你的行程</h1><p>查看已保存的行程與之前的天氣查詢。</p></div><a class="button" href="{% url 'guest-conversation' %}">開始新對話</a></div>
 {% for trip in itineraries %}
 <section class="trip-card">
   <h2>{{ trip.name }}</h2>

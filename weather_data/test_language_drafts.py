@@ -38,6 +38,16 @@ class DraftTests(TestCase):
         with self.assertRaises(LanguageServiceError):
             parse_draft("測" * 3000)
 
+    @patch("weather_data.language_drafts.timezone.localdate", return_value=date(2026, 12, 19))
+    @patch("weather_data.language_drafts.request_json")
+    def test_guest_can_suggest_district_and_understand_separate_time_reply(self, request_json, today):
+        request_json.return_value = {"segments": [{"place_name": "台北火車站", "county": "臺北市", "township": "中正區"}]}
+        result = parse_draft("我明天想要去台北火車站\n下午兩點", suggest_locations=True)[0]
+        self.assertEqual(result["county"], "臺北市")
+        self.assertEqual(result["township"], "中正區")
+        self.assertEqual(result["start_time"], "2026-12-20T14:00")
+        self.assertEqual(parse_draft("我明天想要去台北火車站")[0]["county"], "")
+
     @patch("weather_data.views.load_boundaries", return_value=())
     @patch("weather_data.views.load_townships")
     @patch("weather_data.views.parse_draft", return_value=[{"place_name": "台中車站"}])

@@ -1,7 +1,7 @@
 {% extends 'weather_data/base.html' %}
 {% block title %}行後回饋 | 個人化天氣主播{% endblock %}
 {% block content %}
-<h1>{{ itinerary.name }}：行後回饋</h1><p>僅明確選擇的偏好方向會用於候選，評分及文字不會自動改變偏好。</p>
+<div class="page-intro"><span class="journey-kicker">AFTER YOUR TRIP</span><h1>這趟旅程感覺如何？</h1><p>{{ itinerary.name }} · 你的分享可以幫助我們了解提醒是否實用。</p></div><section class="settings-panel"><p>僅明確選擇的偏好方向會用於候選，評分及文字不會自動改變偏好。</p>
 {% if previous %}<p>目前回饋版本：{{ previous.version }}</p>{% endif %}
 <form method="post">{% csrf_token %}{{ form.as_p }}<button>儲存回饋</button></form>
-<a href="{% url 'candidate-list' %}">查看偏好候選</a> <a href="{% url 'itinerary-list' %}">返回行程</a>{% endblock %}
+</section><a href="{% url 'candidate-list' %}">查看偏好候選</a> · <a href="{% url 'itinerary-list' %}">返回行程</a>{% endblock %}

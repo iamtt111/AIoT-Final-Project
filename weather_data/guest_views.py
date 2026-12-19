@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 from uuid import uuid4
 from datetime import datetime, timedelta
+import re
 
 from django import forms
 from django.conf import settings
@@ -21,6 +22,7 @@ from .geography import GeographyError, load_townships, townships_by_county
 from .guest_weather import guest_forecasts
 from .guest_advice import answer_guest
 from .models import SavedGuestExperience
+from .preferences import PreferenceOptionsForm
 
 SESSION_KEY = "guest_conversation_v1"
 MAX_TEXT_BYTES = 8000
@@ -89,6 +91,7 @@ def draft_formset(request, state, *, bound=False):
         initial.append(item)
     formset = factory(request.POST if bound else None, initial=initial, form_kwargs={"townships": townships})
     formset.township_options = {county: [town.name for town in rows] for county, rows in townships_by_county(townships).items()}
+    formset.ready = bool(initial) and all(all(item.get(key) for key in ("county", "township", "start_time", "end_time")) for item in initial)
     return formset
 
 
@@ -99,6 +102,11 @@ def guest_conversation(request):
     if request.method == "POST":
         if request.POST.get("action") == "restart":
             request.session.pop(SESSION_KEY, None)
+            return redirect("guest-conversation")
+        if request.POST.get("action") == "manual":
+            request.session[SESSION_KEY] = {"turns": [], "draft": [{"place_name": "", "county": "", "township": "", "start_time": "", "end_time": ""}]}
+            if not request.user.is_authenticated:
+                request.session.set_expiry(SESSION_SECONDS)
             return redirect("guest-conversation")
         if request.POST.get("action") == "save":
             if not state.get("results") or not state.get("save_token"):
@@ -118,15 +126,24 @@ def guest_conversation(request):
                 return render(request, "weather_data/guest_conversation.html", {"state": state, "error": "行政區資料不可用"}, status=503)
             if formset.is_valid():
                 state["confirmed"] = [{"place_name": row["place_name"], "county": row["county"], "township": row["township"],
-                                       "start_time": row["start_time"].isoformat(), "end_time": row["end_time"].isoformat()}
+                                       "start_time": row["start_time"].isoformat(), "end_time": row["end_time"].isoformat(),
+                                       "display_start": timezone.localtime(row["start_time"]).strftime("%Y/%m/%d %H:%M"),
+                                       "display_end": timezone.localtime(row["end_time"]).strftime("%Y/%m/%d %H:%M")}
                                       for row in formset.cleaned_data]
                 request.session[SESSION_KEY] = state
                 return redirect("guest-conversation")
             return render(request, "weather_data/guest_conversation.html", {"state": state, "formset": formset})
-        if request.POST.get("action") == "fetch":
+        if request.POST.get("action") in {"fetch", "skip-preferences"}:
             if not state.get("confirmed"):
                 return redirect("guest-conversation")
             preference = request.POST.get("preference", "").strip()
+            if request.POST.get("action") == "skip-preferences":
+                preference = ""
+            elif any(key in request.POST for key in PreferenceOptionsForm.base_fields):
+                pref_form = PreferenceOptionsForm(request.POST)
+                if not pref_form.is_valid():
+                    return render(request, "weather_data/guest_conversation.html", {"state": state, "preferences": pref_form, "error": "請確認偏好選項"}, status=400)
+                preference = "；".join(f"{field.label}：{dict(field.choices)[pref_form.cleaned_data[name]]}" for name, field in pref_form.fields.items())
             if len(preference) > 500:
                 return render(request, "weather_data/guest_conversation.html", {"state": state, "error": "本次偏好請勿超過 500 字"}, status=400)
             try:
@@ -164,7 +181,27 @@ def guest_conversation(request):
             error = "請輸入行程描述，對話內容合計不可超過限制"
         else:
             try:
-                draft = parse_draft(combined)
+                draft = parse_draft(combined, suggest_locations=True)
+                try:
+                    archive = Path(os.environ.get("TOWN_BOUNDARY_ARCHIVE", str(settings.BASE_DIR / "local_data" / "town-boundaries-1140318.zip")))
+                    townships = load_townships(archive)
+                    valid = {(town.county, town.name) for town in townships}
+                    counties = {town.county for town in townships}
+                    for row in draft:
+                        row["county"] = row.get("county", "").replace("台", "臺")
+                        row["township"] = row.get("township", "").replace("台", "臺")
+                        if row["county"] not in counties:
+                            row["county"] = ""
+                            row["township"] = ""
+                        elif (row["county"], row["township"]) not in valid:
+                            row["township"] = ""
+                except GeographyError:
+                    for row in draft:
+                        row["county"], row["township"] = "", ""
+                relative_days = re.findall(r"(?<!大)後天|明天|今天", combined)
+                if len(draft) == 1 and len(relative_days) == 1:
+                    offset = {"今天": 0, "明天": 1, "後天": 2}[relative_days[0]]
+                    draft[0]["date_hint"] = (timezone.localdate() + timedelta(days=offset)).isoformat()
                 state = {"turns": [*turns, text], "draft": draft}
                 request.session[SESSION_KEY] = state
                 if not request.user.is_authenticated:
@@ -179,4 +216,4 @@ def guest_conversation(request):
             formset = draft_formset(request, state)
         except GeographyError:
             error = "行政區資料不可用，暫時無法確認行程"
-    return render(request, "weather_data/guest_conversation.html", {"state": state, "formset": formset, "error": error})
+    return render(request, "weather_data/guest_conversation.html", {"state": state, "formset": formset, "error": error, "preferences": PreferenceOptionsForm()})
