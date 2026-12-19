@@ -18,11 +18,18 @@ def _labels(record: dict, key: str) -> set[str]:
     return set(values)
 
 
+def subjective_ratings(ratings: list[int]) -> dict:
+    """彙整 1–5 分主觀評分；空清單代表尚未執行。"""
+    if any(isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 5 for value in ratings):
+        raise ValueError("主觀評分必須是 1 至 5 的整數")
+    return {"sample_size": len(ratings), "mean": sum(ratings) / len(ratings) if ratings else None}
+
+
 def summarize(records: list[dict]) -> dict:
     """僅評分成功輸出；失敗另列，避免把缺少輸出當成正確答案。"""
     if not records:
         return {"omission_rate": proportion(0, 0), "disclosure_rate": proportion(0, 0),
-                "failure_rate": proportion(0, 0), "mean_response_ms": None}
+                "failure_rate": proportion(0, 0), "mean_response_ms": None, "timed_count": 0}
     omitted = reminders = disclosed = limitations = failures = 0
     durations = []
     for record in records:
@@ -48,4 +55,5 @@ def summarize(records: list[dict]) -> dict:
     return {"omission_rate": proportion(omitted, reminders),
             "disclosure_rate": proportion(disclosed, limitations),
             "failure_rate": proportion(failures, len(records)),
-            "mean_response_ms": sum(durations) / len(durations) if durations else None}
+            "mean_response_ms": sum(durations) / len(durations) if durations else None,
+            "timed_count": len(durations)}
