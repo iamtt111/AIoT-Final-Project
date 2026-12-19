@@ -47,8 +47,9 @@ def answer_guest(results, preference, question, history):
         raise LanguageServiceError("模型回應無法驗證，請參考原始資料")
     if not isinstance(refs, list) or not refs or any(not isinstance(ref, str) for ref in refs) or len(refs) != len(set(refs)) or not set(refs).issubset(allowed):
         raise LanguageServiceError("模型回應來源無法驗證，請參考原始資料")
-    source_text = json.dumps([{key: item[key] for key in ("stop", "data")} for item in evidence if item["id"] in refs], ensure_ascii=False)
+    source_text = json.dumps({"stops": stops, "cited": [item["data"] for item in evidence if item["id"] in refs]}, ensure_ascii=False)
     supported_numbers = {Decimal(number) for number in re.findall(r"\d+(?:\.\d+)?", source_text)}
-    if any(Decimal(number) not in supported_numbers for number in re.findall(r"\d+(?:\.\d+)?", answer)):
+    narrative = re.sub(r"(?m)^\s*\d+[.)、]\s*", "", answer)
+    if any(Decimal(number) not in supported_numbers for number in re.findall(r"\d+(?:\.\d+)?", narrative)):
         raise LanguageServiceError("模型回應含有無法核對的數值，請參考原始資料")
     return {"answer": answer.strip(), "references": refs}

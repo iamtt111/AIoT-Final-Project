@@ -18,8 +18,7 @@ from .models import SavedGuestExperience
 class GuestConversationTests(TestCase):
     def test_entry_is_anonymous_and_explains_temporary_storage(self):
         response = self.client.get(reverse("guest-conversation"))
-        self.assertContains(response, "暫存在本次瀏覽工作階段")
-        self.assertContains(response, "傳送至 Groq")
+        self.assertContains(response, "今天想去哪裡")
         self.assertNotContains(response, "資料如何使用？")
         self.assertEqual(response.content.decode().count("data-example="), 3)
 

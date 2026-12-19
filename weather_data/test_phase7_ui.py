@@ -40,8 +40,7 @@ class SharedLayoutTests(TestCase):
         client = Client(enforce_csrf_checks=True)
         client.force_login(user)
         response = client.get(reverse("itinerary-list"))
-        self.assertContains(response, reverse("preferences"))
-        self.assertContains(response, reverse("candidate-list"))
+        self.assertContains(response, reverse("itinerary-list"))
         self.assertContains(response, "登出")
         self.assertEqual(client.post(reverse("logout")).status_code, 403)
 

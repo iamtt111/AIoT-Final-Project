@@ -1,7 +1,7 @@
 {% extends 'weather_data/base.html' %}
 {% block title %}我的行程 | 個人化天氣主播{% endblock %}
 {% block content %}
-<div class="section-heading"><div><span class="journey-kicker">YOUR JOURNEYS</span><h1>你的行程</h1><p>查看已保存的行程與之前的天氣查詢。</p></div><a class="button" href="{% url 'guest-conversation' %}">開始新對話</a></div>
+<div class="section-heading"><div><span class="journey-kicker">YOUR JOURNEYS</span><h1>歷史紀錄</h1><p>查看已保存的行程與之前的天氣查詢。</p></div><a class="button" href="{% url 'guest-conversation' %}">開始新對話</a></div>
 {% for trip in itineraries %}
 <section class="trip-card">
   <h2>{{ trip.name }}</h2>

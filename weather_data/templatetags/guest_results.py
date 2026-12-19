@@ -2,11 +2,39 @@ from django import template
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
 import re
+from datetime import datetime
 
 from weather_data.guest_presentation import group_guest_results
 
 register = template.Library()
 register.filter("group_guest_results", group_guest_results)
+
+
+@register.filter
+def unique_guest_sources(results):
+    seen = {}
+    output = []
+    for row in group_guest_results(results):
+        for source in row["sources"]:
+            key = (source.get("source"), source.get("published_at"))
+            if key not in seen:
+                entry = dict(source)
+                entry["limitations"] = list(source.get("limitations") or [])
+                seen[key] = entry
+                output.append(entry)
+            else:
+                for limitation in source.get("limitations") or []:
+                    if limitation not in seen[key]["limitations"]:
+                        seen[key]["limitations"].append(limitation)
+    return output
+
+
+@register.filter
+def friendly_time(value):
+    try:
+        return datetime.fromisoformat(str(value)).strftime("%m/%d %H:%M")
+    except (TypeError, ValueError):
+        return value or "待確認"
 
 
 @register.filter
